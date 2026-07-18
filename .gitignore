@@ -1,0 +1,9 @@
+# local config (contains project-specific values)
+.env
+
+# uv / virtualenv
+.venv/
+
+# python caches
+__pycache__/
+*.pyc

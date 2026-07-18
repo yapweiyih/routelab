@@ -1,0 +1,9 @@
+[project]
+name = "alphaevolve-tutorial"
+version = "0.1.0"
+description = "AlphaEvolve on Gemini Enterprise — tutorial + runnable demo"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "requests>=2.34.2",
+]

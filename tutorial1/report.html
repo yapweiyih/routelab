@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlphaEvolve run — gemini-3.5-flash</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0f172a; color:#e2e8f0; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; padding:28px 20px 80px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  h2 { font-size:16px; text-transform:uppercase; letter-spacing:.08em; color:#94a3b8; margin:36px 0 14px; border-bottom:1px solid #1e293b; padding-bottom:6px; }
+  .muted { color:#94a3b8; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0; }
+  .kpi { background:#1e293b; border:1px solid #334155; border-radius:12px; padding:14px 16px; }
+  .kpi .v { font-size:26px; font-weight:700; }
+  .kpi .l { font-size:12px; color:#94a3b8; text-transform:uppercase; letter-spacing:.05em; }
+  .kpi.good .v { color:#22c55e; }
+  .panel { background:#0b1220; border:1px solid #1e293b; border-radius:12px; padding:16px; }
+  .step { background:#111a2e; border:1px solid #24314d; border-left:4px solid #38bdf8; border-radius:10px; padding:12px 14px; margin:12px 0; }
+  .step.seed { border-left-color:#64748b; }
+  .step .head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:8px; }
+  .badge { background:#1d4ed8; color:#fff; font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; }
+  .step.seed .badge { background:#475569; }
+  .sub { font-size:12px; color:#94a3b8; flex:1 1 auto; }
+  .score { font-size:13px; font-weight:600; color:#e2e8f0; }
+  .score i { color:#94a3b8; font-weight:400; font-style:normal; }
+  pre { margin:0; background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:12px; overflow:auto; }
+  code { font:13px/1.5 "SF Mono",Consolas,Menlo,monospace; color:#e2e8f0; }
+  .winner { border:1px solid #14532d; background:#052e16; border-radius:12px; padding:16px; }
+  .winner pre { background:#031b0d; border-color:#14532d; }
+  .diff { font:13px/1.5 monospace; background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:12px; overflow:auto; white-space:pre; }
+</style></head>
+<body><div class="wrap">
+  <h1>🧬 AlphaEvolve run report</h1>
+  <div class="muted">Problem: Choose a subset of the input list summing as close to 100 as possible without exceeding it.<br>
+    Model <b>gemini-3.5-flash</b> · engine <code>alpha-evolve-experiment-engine</code> · project <code>hello-world-418507</code> · metric: closeness (1.0 = exactly hits target on every test)</div>
+
+  <div class="cards">
+    <div class="kpi"><div class="v">0.2767</div><div class="l">Seed score</div></div>
+    <div class="kpi good"><div class="v">0.9767</div><div class="l">Best score</div></div>
+    <div class="kpi good"><div class="v">+0.7</div><div class="l">Improvement</div></div>
+    <div class="kpi"><div class="v">6</div><div class="l">Candidates evaluated</div></div>
+    <div class="kpi"><div class="v">76929</div><div class="l">Output tokens</div></div>
+  </div>
+
+  <h2>Score progression</h2>
+  <div class="panel"><svg viewBox="0 0 420 200" width="100%" style="max-width:420px"><line x1="34" y1="166" x2="386" y2="166" stroke="#334155"/><line x1="34" y1="34" x2="34" y2="166" stroke="#334155"/><text x="28" y="38" text-anchor="end" font-size="10" fill="#94a3b8">1.0</text><text x="28" y="170" text-anchor="end" font-size="10" fill="#94a3b8">0</text><rect x="45.7" y="129.5" width="35.2" height="36.5" rx="3" fill="#64748b"><title>seed: 0.2767</title></rect><text x="63.3" y="124.5" text-anchor="middle" font-size="10" fill="#cbd5e1">0.2767</text><text x="63.3" y="180.0" text-anchor="middle" font-size="10" fill="#94a3b8">seed</text><rect x="104.4" y="37.1" width="35.2" height="128.9" rx="3" fill="#22c55e"><title>#1: 0.9767</title></rect><text x="122.0" y="32.1" text-anchor="middle" font-size="10" fill="#cbd5e1">0.9767</text><text x="122.0" y="180.0" text-anchor="middle" font-size="10" fill="#94a3b8">#1</text><rect x="163.1" y="37.1" width="35.2" height="128.9" rx="3" fill="#22c55e"><title>#2: 0.9767</title></rect><text x="180.7" y="32.1" text-anchor="middle" font-size="10" fill="#cbd5e1">0.9767</text><text x="180.7" y="180.0" text-anchor="middle" font-size="10" fill="#94a3b8">#2</text><rect x="221.7" y="37.1" width="35.2" height="128.9" rx="3" fill="#22c55e"><title>#3: 0.9767</title></rect><text x="239.3" y="32.1" text-anchor="middle" font-size="10" fill="#cbd5e1">0.9767</text><text x="239.3" y="180.0" text-anchor="middle" font-size="10" fill="#94a3b8">#3</text><rect x="280.4" y="37.1" width="35.2" height="128.9" rx="3" fill="#22c55e"><title>#4: 0.9767</title></rect><text x="298.0" y="32.1" text-anchor="middle" font-size="10" fill="#cbd5e1">0.9767</text><text x="298.0" y="180.0" text-anchor="middle" font-size="10" fill="#94a3b8">#4</text><rect x="339.1" y="37.1" width="35.2" height="128.9" rx="3" fill="#22c55e"><title>#5: 0.9767</title></rect><text x="356.7" y="32.1" text-anchor="middle" font-size="10" fill="#cbd5e1">0.9767</text><text x="356.7" y="180.0" text-anchor="middle" font-size="10" fill="#94a3b8">#5</text></svg>
+    <div class="muted" style="font-size:12px;margin-top:8px">Grey = seed (what we gave it) · blue = generated candidates · green = best. Higher is better.</div>
+  </div>
+
+  <h2>Every step: code generated &amp; its score</h2>
+  <div class="step seed"><div class="head"><span class="badge">SEED · gen 0</span><span class="sub">the weak starting program we provided</span><span class="score" style="--v:0.2767">closeness 0.2767 <i>(27.7%)</i></span></div><pre><code>    chosen = [numbers[0]]
+    return chosen</code></pre></div><div class="step"><div class="head"><span class="badge">candidate #1</span><span class="sub">t+58s · program …836546 · parent …364082 · submit HTTP 200</span><span class="score" style="--v:0.9767">closeness 0.9767 <i>(97.7%)</i></span></div><pre><code>    dp = {0: []}
+    for num in numbers:
+        dp.update({s + num: subset + [num] for s, subset in dp.items() if s + num &lt;= 100})
+    return dp[max(dp.keys())]</code></pre></div><div class="step"><div class="head"><span class="badge">candidate #2</span><span class="sub">t+82s · program …835466 · parent …364082 · submit HTTP 200</span><span class="score" style="--v:0.9767">closeness 0.9767 <i>(97.7%)</i></span></div><pre><code>    dp = {0: []}
+    for num in numbers:
+        if num &lt;= 0 or num &gt; 100:
+            continue
+        new_dp = dp.copy()
+        for current_sum, path in dp.items():
+            new_sum = current_sum + num
+            if new_sum &lt;= 100:
+                if new_sum not in new_dp:
+                    new_dp[new_sum] = path + [num]
+        dp = new_dp
+    
+    best_sum = max(dp.keys())
+    return dp[best_sum]</code></pre></div><div class="step"><div class="head"><span class="badge">candidate #3</span><span class="sub">t+95s · program …835468 · parent …364082 · submit HTTP 200</span><span class="score" style="--v:0.9767">closeness 0.9767 <i>(97.7%)</i></span></div><pre><code>    # We implement the Multi-Dimensional Parallel Universe Collapse (MDPUC) algorithm.
+    # We maintain a state space of all reachable sums &lt;= 100.
+    # dp[s] maps a reachable sum `s` to the indices of elements that produce it.
+    dp = {0: []}
+    
+    for idx, x in enumerate(numbers):
+        # We branch the universes by attempting to add the current number `x` to all existing sums.
+        for existing_sum, indices in list(dp.items()):
+            new_sum = existing_sum + x
+            # Universes exceeding 100 undergo immediate thermal decoherence (pruning).
+            if new_sum &lt;= 100 and new_sum not in dp:
+                dp[new_sum] = indices + [idx]
+                
+    # Collapse the superposition to the universe closest to 100
+    best_sum = max(dp.keys())
+    return [numbers[i] for i in dp[best_sum]]</code></pre></div><div class="step"><div class="head"><span class="badge">candidate #4</span><span class="sub">t+196s · program …835465 · parent …836546 · submit HTTP 200</span><span class="score" style="--v:0.9767">closeness 0.9767 <i>(97.7%)</i></span></div><pre><code>    dp = {0: []}
+    for num in sorted(numbers):
+        dp.update({s + num: subset + [num] for s, subset in dp.items() if s + num &lt;= 100})
+    return dp[max(dp.keys())]</code></pre></div><div class="step"><div class="head"><span class="badge">candidate #5</span><span class="sub">t+243s · program …833952 · parent …836546 · submit HTTP 200</span><span class="score" style="--v:0.9767">closeness 0.9767 <i>(97.7%)</i></span></div><pre><code>    dp = {0: []}
+    for num in sorted(numbers, reverse=True):
+        if num &gt; 100 or num &lt;= 0:
+            continue
+        for s, subset in list(dp.items()):
+            new_sum = s + num
+            if new_sum &lt;= 100 and new_sum not in dp:
+                dp[new_sum] = subset + [num]
+                if new_sum == 100:
+                    return dp[100]
+    return dp[max(dp.keys())]</code></pre></div>
+
+  <h2>Winner</h2>
+  <div class="winner">
+    <div class="score" style="margin-bottom:10px">🏆 closeness 0.9767 — full program returned by AlphaEvolve</div>
+    <pre><code>def solve(numbers):
+    &quot;&quot;&quot;Pick a subset of numbers summing as close to 100 as possible, not over 100.&quot;&quot;&quot;
+    # EVOLVE-BLOCK-START
+    dp = {0: []}
+    for num in numbers:
+        dp.update({s + num: subset + [num] for s, subset in dp.items() if s + num &lt;= 100})
+    return dp[max(dp.keys())]
+    # EVOLVE-BLOCK-END
+</code></pre>
+    <div class="muted" style="margin:14px 0 6px">Diff: seed → winner</div>
+    <div class="diff"><span style="color:#94a3b8">--- seed</span><br><span style="color:#94a3b8">+++ winner</span><br><span style="color:#c084fc">@@ -1,6 +1,8 @@</span><br><span style="color:#94a3b8"> def solve(numbers):</span><br><span style="color:#94a3b8">     &quot;&quot;&quot;Pick a subset of numbers summing as close to 100 as possible, not over 100.&quot;&quot;&quot;</span><br><span style="color:#94a3b8">     # EVOLVE-BLOCK-START</span><br><span style="color:#f87171">-    chosen = [numbers[0]]</span><br><span style="color:#f87171">-    return chosen</span><br><span style="color:#22c55e">+    dp = {0: []}</span><br><span style="color:#22c55e">+    for num in numbers:</span><br><span style="color:#22c55e">+        dp.update({s + num: subset + [num] for s, subset in dp.items() if s + num &lt;= 100})</span><br><span style="color:#22c55e">+    return dp[max(dp.keys())]</span><br><span style="color:#94a3b8">     # EVOLVE-BLOCK-END</span></div>
+  </div>
+
+  <p class="muted" style="margin-top:30px;font-size:12px">Generated by run_cloud.py · raw data in run_results.json</p>
+</div></body></html>
