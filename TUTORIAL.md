@@ -156,6 +156,16 @@ TOKEN=$(gcloud auth print-access-token \
 
 ## 4. The simplest possible example 🚀
 
+> ✅ **Verified reference implementation:** the payloads below are illustrative. For code that
+> has actually been run end-to-end against the live API, see **`tutorial1/run_cloud.py`** (and the
+> CVRP version in `tutorial2/run_cloud.py`). Five things that each return an unhelpful `400` until
+> fixed — all handled in that code:
+> 1. Resource paths must use the **project number**, not the project id.
+> 2. The session id must be a **UUID** (`POST …/sessions?sessionId=<uuid>`); numeric auto-ids are rejected.
+> 3. The config field is **`programLanguage`** (no `notes` field); a supported model is **`gemini-3.5-flash`**.
+> 4. The **seed program must be uploaded with an initial `evaluation`** (≥1 score).
+> 5. **`:submitProgramsEvaluations` accepts exactly ONE submission per call** — submit candidates one at a time.
+
 Goal (a toy so you can *see* it work): evolve a heuristic that scores as high as possible on a
 fixed test. We give AlphaEvolve a weak starting function and let it discover a better one.
 

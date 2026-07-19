@@ -16,7 +16,7 @@ import time
 import cvrp
 import baseline_ortools
 import initial_program
-import compare
+from winner import load_winner
 
 HERE = os.path.dirname(__file__)
 
@@ -40,7 +40,7 @@ def _run(solve):
 
 def build_data():
     # winner (evolved) + AE run metadata
-    solve_ae, ae_label, meta = compare._load_winner()
+    solve_ae, ae_label, meta = load_winner()
     rr_path = os.path.join(HERE, "run_results.json")
     rr = json.load(open(rr_path)) if os.path.exists(rr_path) else {}
     result = rr.get("result", {})

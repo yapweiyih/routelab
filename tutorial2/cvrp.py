@@ -1,6 +1,6 @@
 """Shared CVRP definitions — the single source of truth for BOTH solvers.
 
-Everyone (evaluator.py, baseline_ortools.py, compare.py) imports this module so the
+Everyone (evaluator.py, baseline_ortools.py, dashboard.py, server.py) imports this module so the
 Capacitated Vehicle Routing instances and the distance math are byte-identical, making
 the OR-Tools vs AlphaEvolve comparison apples-to-apples.
 

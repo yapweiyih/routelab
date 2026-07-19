@@ -303,8 +303,8 @@ def main():
             "problem": "Capacitated Vehicle Routing: evolve solve(instance) to route a "
             "fleet through all customers with minimum total distance, respecting vehicle "
             "capacity.",
-            "metric": "score = mean(nearest-neighbour distance / evolved distance), "
-            "clamped to 1.0 (higher = shorter routes)",
+            "metric": "score = mean(NN_dist / (NN_dist + route_dist)); 0.5 = matches "
+            "nearest-neighbour, higher = shorter routes",
         },
         "seed": {},
         "steps": [],

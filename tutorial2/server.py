@@ -4,8 +4,13 @@ Serves map.html (a Google Maps page where you drop a depot + delivery stops) and
 /solve API that runs all three CVRP methods (naive / OR-Tools / AlphaEvolve-evolved)
 on the dropped locations and returns their routes.
 
-Why a server? OR-Tools runs in Python, not the browser — so the map POSTs the dropped
-points here, we solve, and send routes back for Google Maps to draw.
+Routing modes (per request):
+  - "driving"  : uses the Google **Routes API** — real road distances (Compute Route
+                 Matrix, fed to OR-Tools) and real road polylines (computeRoutes).
+  - "straight" : great-circle / planar distances and straight lines (no extra API).
+Driving mode falls back to straight-line (with a warning) if the Routes API errors.
+
+Why a server? OR-Tools + the Routes API key run in Python, not the browser.
 
 Run:  uv run python server.py     then open http://127.0.0.1:8000
 """
@@ -14,24 +19,28 @@ import json
 import math
 import os
 import time
+import urllib.request
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import cvrp
 import baseline_ortools
 import initial_program
-import compare
+from winner import load_winner
 
 HERE = os.path.dirname(__file__)
 PORT = 8000
-MAX_POINTS = 40          # keep OR-Tools interactive
+MAX_POINTS = 40
+DRIVE_MAX_POINTS = 25        # Routes API matrix limit is 625 elements (25x25)
 ORTOOLS_TIME_S = 3
 
-# Singapore reference for the equirectangular lat/lng -> km projection.
 LAT0, LNG0 = 1.3521, 103.8198
-KX = 111.320 * math.cos(math.radians(LAT0))  # km per degree lng
-KY = 110.574                                  # km per degree lat
+KX = 111.320 * math.cos(math.radians(LAT0))
+KY = 110.574
 
-# ---- load .env (for the Google Maps key) and the evolved winner ----
+MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
+ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+
 ENV = {}
 with open(os.path.join(HERE, "..", ".env")) as f:
     for line in f:
@@ -39,57 +48,195 @@ with open(os.path.join(HERE, "..", ".env")) as f:
             k, v = line.strip().split("=", 1)
             ENV[k] = v
 GMAPS_KEY = ENV.get("GOOGLE_MAP_API", "")
-AE_SOLVE, AE_LABEL, AE_META = compare._load_winner()
+AE_SOLVE, AE_LABEL, AE_META = load_winner()
 
 
 def project(lat, lng):
-    """lat/lng degrees -> local planar (x, y) in km around Singapore."""
     return ((lng - LNG0) * KX, (lat - LAT0) * KY)
 
 
 def build_instance(payload):
     depot = payload["depot"]
     points = payload["points"]
-    coords = [project(depot["lat"], depot["lng"])]
+    latlngs = [(depot["lat"], depot["lng"])]
+    coords = [project(*latlngs[0])]
     demands = [0]
     for p in points:
+        latlngs.append((p["lat"], p["lng"]))
         coords.append(project(p["lat"], p["lng"]))
         demands.append(int(p.get("demand", 1)))
-    return {"name": "singapore", "coords": coords, "demands": demands,
+    inst = {"name": "singapore", "coords": coords, "demands": demands,
             "num_vehicles": int(payload.get("num_vehicles", 4)),
             "capacity": int(payload.get("capacity", 10))}
+    return inst, latlngs
 
 
-def _run(solve, inst):
+# ---------------- Google Routes API ----------------
+def _routes_post(url, body, field_mask):
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, method="POST", headers={
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": GMAPS_KEY,
+        "X-Goog-FieldMask": field_mask,
+    })
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode())
+
+
+def _wp(lat, lng):
+    return {"waypoint": {"location": {"latLng": {"latitude": lat, "longitude": lng}}}}
+
+
+def driving_matrix(latlngs):
+    """Full NxN driving distance (metres) + duration (seconds) matrices."""
+    n = len(latlngs)
+    pts = [_wp(a, b) for a, b in latlngs]
+    resp = _routes_post(MATRIX_URL,
+                        {"origins": pts, "destinations": pts,
+                         "travelMode": "DRIVE", "routingPreference": "TRAFFIC_UNAWARE"},
+                        "originIndex,destinationIndex,distanceMeters,duration,condition")
+    BIG = 10 ** 9
+    D = [[BIG] * n for _ in range(n)]
+    T = [[BIG] * n for _ in range(n)]
+    for el in resp:
+        i, j = el["originIndex"], el["destinationIndex"]
+        if el.get("condition") == "ROUTE_EXISTS" and "distanceMeters" in el:
+            D[i][j] = el["distanceMeters"]
+            T[i][j] = float(str(el.get("duration", "0s")).rstrip("s") or 0)
+        if i == j:
+            D[i][j] = 0
+            T[i][j] = 0
+    return D, T
+
+
+def decode_polyline(enc):
+    """Decode a Google encoded polyline into [[lat, lng], ...]."""
+    pts, idx, lat, lng = [], 0, 0, 0
+    while idx < len(enc):
+        for is_lng in (0, 1):
+            shift, result = 0, 0
+            while True:
+                b = ord(enc[idx]) - 63
+                idx += 1
+                result |= (b & 0x1f) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            d = ~(result >> 1) if (result & 1) else (result >> 1)
+            if is_lng:
+                lng += d
+            else:
+                lat += d
+        pts.append([lat / 1e5, lng / 1e5])
+    return pts
+
+
+def road_polyline(ordered_latlngs):
+    """Real road path (list of [lat,lng]) for a depot->stops->depot ordering."""
+    body = {"origin": {"location": {"latLng": {"latitude": ordered_latlngs[0][0],
+                                               "longitude": ordered_latlngs[0][1]}}},
+            "destination": {"location": {"latLng": {"latitude": ordered_latlngs[-1][0],
+                                                    "longitude": ordered_latlngs[-1][1]}}},
+            "intermediates": [{"location": {"latLng": {"latitude": a, "longitude": b}}}
+                              for a, b in ordered_latlngs[1:-1]],
+            "travelMode": "DRIVE", "polylineEncoding": "ENCODED_POLYLINE"}
+    resp = _routes_post(ROUTES_URL, body, "routes.polyline.encodedPolyline")
+    return decode_polyline(resp["routes"][0]["polyline"]["encodedPolyline"])
+
+
+# ---------------- solving ----------------
+def _plan(solve, inst):
     t0 = time.perf_counter()
     try:
         routes = solve(copy.deepcopy(inst))
         rt = (time.perf_counter() - t0) * 1000
         ok, reason = cvrp.feasible(routes, inst)
-        dist = cvrp.total_distance(routes, inst["coords"]) if ok else None
     except Exception as e:
-        routes, rt, ok, reason, dist = [], (time.perf_counter() - t0) * 1000, False, str(e), None
-    return {"routes": routes, "distance_km": round(dist, 2) if dist is not None else None,
-            "runtime_ms": round(rt, 2), "feasible": ok, "reason": reason,
-            "vehicles": len([r for r in routes if r])}
+        routes, rt, ok, reason = [], (time.perf_counter() - t0) * 1000, False, str(e)
+    return routes, rt, ok, reason
 
 
-def solve_all(inst):
-    out = {"naive": _run(initial_program.solve, inst),
-           "alphaevolve": _run(AE_SOLVE, inst)}
-    # OR-Tools via its own runner (returns routes/runtime), normalize to same shape
+def _matrix_len(routes, M):
+    tot = 0
+    for r in routes:
+        if not r:
+            continue
+        tot += M[0][r[0]] + sum(M[r[i]][r[i + 1]] for i in range(len(r) - 1)) + M[r[-1]][0]
+    return tot
+
+
+def solve_all(inst, latlngs, mode):
+    warning = None
+    D = T = None
+    if mode == "driving":
+        if len(latlngs) > DRIVE_MAX_POINTS:
+            warning = f"driving mode supports ≤{DRIVE_MAX_POINTS-1} stops; showing straight-line."
+            mode = "straight"
+        else:
+            try:
+                D, T = driving_matrix(latlngs)
+            except Exception as e:
+                warning = f"Routes API error ({e}); showing straight-line."
+                mode = "straight"
+
+    path_cache = {}
+
+    def path_for(route):
+        key = tuple(route)
+        if key in path_cache:
+            return path_cache[key]
+        ordered = [latlngs[0]] + [latlngs[i] for i in route] + [latlngs[0]]
+        if D is not None:
+            try:
+                p = road_polyline(ordered)
+            except Exception:
+                p = [[a, b] for a, b in ordered]  # fall back to straight for this route
+        else:
+            p = [[a, b] for a, b in ordered]
+        path_cache[key] = p
+        return p
+
+    def assemble(routes, rt, ok, reason):
+        paths = [path_for(r) for r in routes if r] if ok else []
+        if D is not None and ok:
+            dist_km = round(_matrix_len(routes, D) / 1000, 2)
+            dur_min = round(_matrix_len(routes, T) / 60, 1)
+        else:
+            dist_km = round(cvrp.total_distance(routes, inst["coords"]), 2) if ok else None
+            dur_min = None
+        # per-vehicle detail (aligned with `paths`, i.e. non-empty routes in order)
+        info = []
+        if ok:
+            for r in routes:
+                if not r:
+                    continue
+                load = sum(inst["demands"][c] for c in r)
+                if D is not None:
+                    rkm = round(_matrix_len([r], D) / 1000, 2)
+                else:
+                    rkm = round(cvrp.total_distance([r], inst["coords"]), 2)
+                info.append({"load": load, "stops": len(r), "distance_km": rkm})
+        return {"routes": routes, "distance_km": dist_km, "duration_min": dur_min,
+                "runtime_ms": round(rt, 2), "feasible": ok, "reason": reason,
+                "vehicles": len([r for r in routes if r]), "paths": paths,
+                "routes_info": info}
+
+    out = {}
+    r, rt, ok, reason = _plan(initial_program.solve, inst)
+    out["naive"] = assemble(r, rt, ok, reason)
+    r, rt, ok, reason = _plan(AE_SOLVE, inst)
+    out["alphaevolve"] = assemble(r, rt, ok, reason)
+
     t0 = time.perf_counter()
-    r = baseline_ortools.solve_instance(inst, time_limit_s=ORTOOLS_TIME_S)
-    out["ortools"] = {"routes": r["routes"],
-                      "distance_km": round(r["distance"], 2) if r["distance"] else None,
-                      "runtime_ms": round(r["runtime"] * 1000, 2), "feasible": r["feasible"],
-                      "reason": "ok" if r["feasible"] else "no solution",
-                      "vehicles": r["num_vehicles_used"]}
-    return out
+    ort = baseline_ortools.solve_instance(inst, time_limit_s=ORTOOLS_TIME_S, dmatrix=D)
+    ort_rt = (time.perf_counter() - t0) * 1000
+    out["ortools"] = assemble(ort["routes"], ort_rt, ort["feasible"],
+                              "ok" if ort["feasible"] else "no solution")
+    return out, (mode, warning)
 
 
 class Handler(BaseHTTPRequestHandler):
-    def log_message(self, *a):  # quieter console
+    def log_message(self, *a):
         pass
 
     def _send(self, code, body, ctype="application/json"):
@@ -102,8 +249,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path in ("/", "/map.html"):
-            html = open(os.path.join(HERE, "map.html")).read()
-            html = html.replace("__GMAPS_KEY__", GMAPS_KEY)
+            html = open(os.path.join(HERE, "map.html")).read().replace("__GMAPS_KEY__", GMAPS_KEY)
             return self._send(200, html, "text/html; charset=utf-8")
         if self.path == "/health":
             return self._send(200, json.dumps({"ok": True, "winner": AE_LABEL}))
@@ -122,19 +268,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, json.dumps({"error": "drop at least 2 stops"}))
             if len(pts) > MAX_POINTS:
                 return self._send(400, json.dumps({"error": f"max {MAX_POINTS} stops"}))
-            inst = build_instance(payload)
-            result = {"methods": solve_all(inst),
-                      "meta": {"model": AE_META.get("model", "gemini-3.5-flash"),
-                               "label": AE_LABEL, "N": len(pts),
-                               "K": inst["num_vehicles"], "Q": inst["capacity"]}}
-            return self._send(200, json.dumps(result))
+            mode = payload.get("mode", "driving")
+            inst, latlngs = build_instance(payload)
+            methods, (used_mode, warning) = solve_all(inst, latlngs, mode)
+            return self._send(200, json.dumps({
+                "methods": methods,
+                "mode": used_mode, "warning": warning,
+                "meta": {"model": AE_META.get("model", "gemini-3.5-flash"), "label": AE_LABEL,
+                         "N": len(pts), "K": inst["num_vehicles"], "Q": inst["capacity"]}}))
         except Exception as e:
             return self._send(500, json.dumps({"error": str(e)}))
 
 
 def main():
     if not GMAPS_KEY:
-        print("WARNING: GOOGLE_MAP_API not set in .env — the map tiles won't load.")
+        print("WARNING: GOOGLE_MAP_API not set in .env — map + Routes API won't work.")
     print(f"Evolved heuristic in use: {AE_LABEL}")
     print(f"Serving Singapore CVRP map at  http://127.0.0.1:{PORT}")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

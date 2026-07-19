@@ -46,11 +46,12 @@ def score_program(program_path):
 
         cand = cvrp.total_distance(routes, inst["coords"])
         ref = cvrp.REF[inst["name"]]
-        # closer to (or better than) the nearest-neighbour reference == higher score.
-        # min(1.0, ...) keeps it in [0,1] for the report chart. If the evolved heuristic
-        # routinely beats NN and saturates at 1.0, swap for the non-clamping form:
-        #   s = ref / (ref + cand)   # strictly monotonic, always in (0,1)
-        s = min(1.0, ref / cand) if cand > 0 else 0.0
+        # Non-saturating score in (0,1): strictly monotonic in route distance, so it
+        # keeps giving AlphaEvolve a gradient even when a heuristic beats nearest-
+        # neighbour. 0.5 == exactly matches NN; >0.5 == shorter than NN; →1 as dist→0.
+        # (Earlier we used min(1.0, ref/cand), which saturated at 1.0 and flattened the
+        # signal once candidates beat NN.)
+        s = ref / (ref + cand) if cand > 0 else 1.0
         ratios.append(s)
         per_instance.append((inst["name"], round(cand, 1), round(ref, 1), round(s, 3)))
 

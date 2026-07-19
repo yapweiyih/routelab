@@ -13,7 +13,10 @@ import cvrp
 SCALE = 1000  # OR-Tools needs integer arc costs; scale floats then round
 
 
-def solve_instance(inst, time_limit_s=2):
+def solve_instance(inst, time_limit_s=2, dmatrix=None):
+    """Solve one instance. If `dmatrix` (a full NxN cost matrix, e.g. real road
+    distances in metres) is given, OR-Tools plans on it; otherwise it uses the
+    Euclidean distance between coords."""
     coords = inst["coords"]
     demands = inst["demands"]
     n_nodes = len(coords)
@@ -25,6 +28,8 @@ def solve_instance(inst, time_limit_s=2):
     def distance_cb(i, j):
         a = manager.IndexToNode(i)
         b = manager.IndexToNode(j)
+        if dmatrix is not None:
+            return int(round(dmatrix[a][b]))
         return int(round(cvrp.dist(coords[a], coords[b]) * SCALE))
 
     transit = routing.RegisterTransitCallback(distance_cb)

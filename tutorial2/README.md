@@ -17,10 +17,10 @@ demand ≤ `Q`. Classic NP-hard optimization.
 | `evaluator.py` | The judge — scores a heuristic's routes (higher = shorter), enforces feasibility. |
 | `baseline_ortools.py` | OR-Tools routing solver over the same instances. |
 | `run_cloud.py` | **Real AlphaEvolve run** → writes `run_results.json` + `report.html`. |
-| `compare.py` | Runs OR-Tools + the evolved winner, writes `comparison.html` (static side-by-side). |
+| `winner.py` | Loads the evolved winning heuristic from `run_results.json` (shared by dashboard + server). |
 | `dashboard.py` + `dashboard_template.py` | Builds the **interactive `dashboard.html`** (three.js) + `viz_data.json`. |
 | `server.py` + `map.html` | **Live Singapore map** (Google Maps): drop your own depot + stops, solve with all three methods. |
-| `report.html` / `comparison.html` / `dashboard.html` | Generated artifacts (evolution report, static comparison, interactive dashboard). |
+| `report.html` / `dashboard.html` | Generated artifacts (AlphaEvolve evolution report, interactive comparison dashboard). |
 
 ---
 
@@ -60,12 +60,11 @@ Writes `run_results.json` (contains the winning `bestCode`) and `report.html`.
 
 ### 3. Compare (offline, cheap — re-runnable without another cloud run)
 ```bash
-uv run python compare.py              # static side-by-side -> comparison.html
 uv run python dashboard.py            # interactive 3-way dashboard -> dashboard.html + viz_data.json
 open dashboard.html                   # macOS  (xdg-open on Linux)
 ```
-> If you run these *before* a cloud run, they fall back to the seed heuristic and label that in
-> the UI — handy for testing OR-Tools + the report without spending tokens.
+> If you run this *before* a cloud run, it falls back to the seed heuristic and labels that in
+> the UI — handy for testing OR-Tools + the dashboard without spending tokens.
 
 ### The interactive dashboard (`dashboard.html`)
 A self-contained page (run data inlined; three.js + highlight.js from CDN) showing all three
@@ -94,13 +93,21 @@ uv run python server.py          # serves http://127.0.0.1:8000
 - Click **📍 Place depot**, then **📦 Place stop** to drop markers (each stop has a demand),
   set vehicles/capacity, and hit **Solve** — or click **Load Singapore sample** for preset
   locations (Changi, Jurong, Orchard, Sentosa, …).
-- Routes for the selected method are drawn on the map; a table compares distance (km), runtime,
-  vehicles, and gap for Naive / OR-Tools / AlphaEvolve.
+- **🛣 Follow actual roads** (on by default) uses the **Google Routes API** for real driving
+  distances/times and draws routes along real roads. Uncheck it for instant straight-line mode.
+- Routes for the selected method are drawn on the map; a table compares distance (km), duration
+  (min, driving mode), runtime, vehicles, and gap for Naive / OR-Tools / AlphaEvolve.
 
-Why a server? OR-Tools runs in Python, not the browser, so the map POSTs your dropped points to
-`/solve`, which runs all three methods (lat/lng projected to local km; straight-line distances)
-using the **same evolved winner** from your last cloud run. Example on the sample stops:
-Naive `178 km` → AlphaEvolve `91.7 km` (0.8 ms) → OR-Tools `89.2 km` (3 s).
+Why a server? OR-Tools and the Routes API key run in Python, not the browser. The map POSTs your
+dropped points to `/solve`, which:
+- (driving mode) calls the **Routes API Compute Route Matrix** for a real road-distance matrix,
+  feeds it to OR-Tools, measures every method's routes on it, and fetches real road polylines via
+  **computeRoutes**; falls back to straight-line with a warning if the Routes API errors;
+- runs all three methods using the **same evolved winner** from your last cloud run.
+
+Requires the **Routes API** enabled on your key (in addition to Maps JavaScript API). Driving mode
+is limited to ≤24 stops (Routes API matrix cap). Example on the sample stops (real roads): Naive
+`181 km` → AlphaEvolve `110.8 km` → OR-Tools `108.5 km`.
 
 ---
 
