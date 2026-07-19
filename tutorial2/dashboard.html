@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVRP — Naive vs OR-Tools vs AlphaEvolve</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<style>
+  :root { color-scheme: dark;
+    --naive:#f87171; --ortools:#38bdf8; --ae:#22c55e; --bg:#0b1020; --panel:#111a2e; --line:#24314d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #16223f 0%, var(--bg) 60%);
+         color:#e2e8f0; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:26px 20px 90px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.09em; color:#94a3b8; margin:30px 0 12px;
+       border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .muted { color:#94a3b8; } .chip { display:inline-block; background:#1e293b; border:1px solid var(--line);
+    border-radius:999px; padding:3px 11px; font-size:12px; margin:2px 4px 2px 0; }
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:20px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; position:relative; overflow:hidden; }
+  .card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c); }
+  .card .name { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:#cbd5e1; }
+  .card .dist { font-size:32px; font-weight:800; margin:4px 0; }
+  .card .sub { font-size:12px; color:#94a3b8; }
+  .card .tag { position:absolute; right:12px; top:12px; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; }
+  .win { background:rgba(34,197,94,.16); color:#22c55e; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; background:var(--panel);
+    border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .seg { display:flex; gap:4px; flex-wrap:wrap; }
+  .seg button, .btn { background:#1e293b; color:#e2e8f0; border:1px solid var(--line); border-radius:8px;
+    padding:6px 12px; font-size:13px; cursor:pointer; }
+  .seg button.active { background:#2563eb; border-color:#2563eb; font-weight:600; }
+  .btn:hover, .seg button:hover { border-color:#64748b; }
+  input[type=range]{ accent-color:#38bdf8; }
+  label.tog { font-size:13px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+  .scenes { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:14px; }
+  .scene { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px; }
+  .scene h3 { margin:2px 0 8px; font-size:14px; display:flex; align-items:center; gap:8px; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .scene canvas { width:100%; height:280px; display:block; border-radius:8px; background:#070b16; }
+  .readout { display:flex; justify-content:space-between; font-size:13px; margin-top:8px; }
+  .readout b { font-size:18px; }
+  .bars { display:flex; flex-direction:column; gap:10px; }
+  .bar { display:grid; grid-template-columns:120px 1fr 120px; align-items:center; gap:10px; font-size:13px; }
+  .bar .track { background:#0f172a; border:1px solid var(--line); border-radius:6px; height:22px; overflow:hidden; }
+  .bar .fill { height:100%; border-radius:6px; transition:width .6s ease; }
+  pre { margin:0; background:#0d1526; border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; max-height:420px; }
+  code { font:13px/1.5 "SF Mono",Consolas,Menlo,monospace; }
+  .drop { border:1.5px dashed var(--line); border-radius:12px; padding:14px; text-align:center; color:#94a3b8; font-size:13px; margin-top:16px; }
+  .drop.hover { border-color:#38bdf8; color:#e2e8f0; background:rgba(56,189,248,.06); }
+  .spark { width:100%; max-width:520px; }
+  @media (max-width:900px){ .cards,.scenes{ grid-template-columns:1fr; } }
+</style></head>
+<body><div class="wrap">
+  <h1>🚚 CVRP — <span style="color:var(--naive)">Naive</span> vs
+      <span style="color:var(--ortools)">OR-Tools</span> vs
+      <span style="color:var(--ae)">AlphaEvolve</span></h1>
+  <div id="metachips" class="muted"></div>
+
+  <div id="cards" class="cards"></div>
+
+  <h2>Animated routes — watch them build (drag a map to rotate in 3D)</h2>
+  <div class="controls">
+    <div class="seg" id="instSel"></div>
+    <span style="flex:1"></span>
+    <button class="btn" id="play">▶ Play</button>
+    <label class="tog">speed <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1"></label>
+    <span id="methTogs"></span>
+  </div>
+  <div class="scenes" id="scenes"></div>
+
+  <h2>Total distance across all instances (shorter = better)</h2>
+  <div class="bars" id="bars"></div>
+
+  <h2>AlphaEvolve score progression</h2>
+  <div id="spark"></div>
+
+  <h2>The heuristic AlphaEvolve evolved</h2>
+  <pre><code class="language-python" id="code"></code></pre>
+
+  <div class="drop" id="drop">⤓ Drop a <b>viz_data.json</b> here (or click) to load a different run</div>
+  <input type="file" id="file" accept="application/json" style="display:none">
+  <p class="muted" style="margin-top:24px;font-size:12px">Self-contained page · data inlined at build time · three.js + highlight.js via CDN.</p>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+let DATA = {"meta": {"model": "gemini-3.5-flash", "problem": "Capacitated Vehicle Routing (CVRP)", "inputTokens": "14957", "outputTokens": "109805", "candidates": 6, "aeLabel": "AlphaEvolve-evolved heuristic"}, "coordMax": 100.0, "instances": [{"name": "vrp-01", "N": 10, "K": 3, "Q": 30, "coords": [[98.87, 6.16], [37.88, 36.37], [6.49, 34.79], [93.57, 93.51], [3.81, 60.5], [11.98, 40.37], [71.07, 45.3], [22.78, 12.87], [92.69, 48.84], [33.0, 59.2], [35.41, 41.08]], "demands": [0, 10, 3, 9, 8, 8, 4, 4, 7, 9, 9], "ref": 661.6, "methods": {"naive": {"routes": [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10]], "distance": 917.5, "runtime_ms": 0.148, "feasible": true, "vehicles": 3}, "ortools": {"routes": [[3, 8], [7, 2, 5, 4, 6], [9, 10, 1]], "distance": 601.7, "runtime_ms": 2001.853, "feasible": true, "vehicles": 3}, "alphaevolve": {"routes": [[6, 3, 8], [2, 5, 4, 9], [1, 10, 7]], "distance": 609.7, "runtime_ms": 0.595, "feasible": true, "vehicles": 3}}}, {"name": "vrp-02", "N": 12, "K": 3, "Q": 30, "coords": [[86.86, 57.47], [71.92, 59.17], [14.84, 86.1], [58.43, 88.4], [62.48, 76.87], [21.39, 68.11], [45.46, 93.6], [39.97, 84.26], [29.35, 2.48], [51.99, 61.72], [79.97, 95.59], [73.34, 48.9], [84.31, 98.79]], "demands": [0, 4, 2, 9, 7, 4, 3, 1, 6, 5, 5, 1, 10], "ref": 457.5, "methods": {"naive": {"routes": [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12]], "distance": 602.5, "runtime_ms": 0.104, "feasible": true, "vehicles": 2}, "ortools": {"routes": [[1, 3, 6, 7, 2, 5, 8, 11], [12, 10, 4, 9]], "distance": 388.4, "runtime_ms": 1999.949, "feasible": true, "vehicles": 2}, "alphaevolve": {"routes": [[11, 1, 4, 10, 12], [3, 6, 7, 2, 5, 8, 9]], "distance": 394.7, "runtime_ms": 0.481, "feasible": true, "vehicles": 2}}}, {"name": "vrp-03", "N": 15, "K": 4, "Q": 35, "coords": [[63.29, 21.63], [58.22, 68.21], [31.83, 19.51], [16.98, 57.63], [77.92, 64.9], [2.84, 42.69], [45.11, 35.32], [31.0, 85.71], [65.87, 92.63], [45.68, 54.07], [1.36, 81.32], [27.89, 85.97], [51.04, 53.84], [47.03, 15.89], [47.66, 93.97], [1.15, 94.28]], "demands": [0, 1, 10, 9, 5, 8, 8, 5, 1, 7, 11, 7, 10, 10, 1, 5], "ref": 577.4, "methods": {"naive": {"routes": [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [11, 12, 13, 14, 15]], "distance": 1010.4, "runtime_ms": 0.109, "feasible": true, "vehicles": 3}, "ortools": {"routes": [[5, 10, 15, 1, 12], [6, 2, 13], [4, 8, 14, 7, 11, 3, 9]], "distance": 517.2, "runtime_ms": 2000.017, "feasible": true, "vehicles": 3}, "alphaevolve": {"routes": [[4, 8, 14, 7, 11, 15, 10], [1, 12, 9, 3, 5], [13, 2, 6]], "distance": 500.9, "runtime_ms": 1.393, "feasible": true, "vehicles": 3}}}, {"name": "vrp-04", "N": 20, "K": 4, "Q": 40, "coords": [[43.68, 61.25], [11.27, 54.57], [73.7, 21.79], [72.14, 66.16], [57.77, 97.07], [86.73, 6.72], [18.86, 81.58], [6.55, 69.62], [15.99, 6.05], [13.67, 24.0], [5.27, 39.29], [52.4, 59.01], [88.0, 46.47], [69.67, 86.5], [42.4, 98.36], [18.89, 41.17], [19.65, 83.86], [87.77, 8.8], [60.97, 47.33], [14.9, 92.15], [8.83, 69.46]], "demands": [0, 9, 2, 8, 9, 7, 7, 8, 6, 7, 2, 5, 9, 7, 3, 7, 8, 2, 5, 3, 4], "ref": 663.7, "methods": {"naive": {"routes": [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11], [12, 13, 14, 15, 16, 17], [18, 19, 20]], "distance": 1096.3, "runtime_ms": 0.123, "feasible": true, "vehicles": 4}, "ortools": {"routes": [[13, 4, 14], [20, 7, 19, 16, 6], [15, 8, 9, 10, 1], [11, 3, 12, 17, 5, 2, 18]], "distance": 529.0, "runtime_ms": 2000.058, "feasible": true, "vehicles": 4}, "alphaevolve": {"routes": [[18, 2, 5, 17, 12, 3, 11], [13, 4, 14], [16, 19, 6, 20, 7, 1], [8, 9, 10, 15]], "distance": 534.3, "runtime_ms": 1.879, "feasible": true, "vehicles": 4}}}, {"name": "vrp-05", "N": 25, "K": 5, "Q": 45, "coords": [[30.73, 23.33], [88.97, 26.94], [16.36, 87.75], [19.36, 58.49], [69.31, 46.66], [40.29, 99.8], [48.17, 48.64], [31.96, 51.44], [34.83, 89.81], [56.87, 4.22], [2.55, 36.29], [51.81, 51.34], [84.7, 13.69], [71.32, 92.04], [50.27, 30.68], [75.18, 99.05], [42.43, 21.23], [86.13, 17.02], [88.4, 74.29], [54.02, 28.7], [39.75, 61.86], [55.09, 75.12], [97.64, 35.13], [68.6, 11.6], [95.6, 14.8], [60.81, 85.26]], "demands": [0, 7, 6, 7, 4, 10, 6, 8, 1, 10, 10, 10, 1, 6, 1, 3, 9, 12, 7, 11, 7, 4, 1, 12, 10, 8], "ref": 788.9, "methods": {"naive": {"routes": [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12], [13, 14, 15, 16, 17, 18], [19, 20, 21, 22, 23, 24], [25]], "distance": 1637.7, "runtime_ms": 0.08, "feasible": true, "vehicles": 5}, "ortools": {"routes": [[14, 4, 1, 22, 18, 15, 13, 25, 21], [9, 23, 12, 24, 17], [10, 3, 2, 5, 8, 20], [16, 19, 11, 6, 7]], "distance": 674.1, "runtime_ms": 2000.209, "feasible": true, "vehicles": 4}, "alphaevolve": {"routes": [[21, 18, 15, 13, 25, 5, 8, 2], [10, 3, 20, 7, 16], [9, 19, 4, 11, 6], [14, 1, 22, 24, 17, 12, 23]], "distance": 692.0, "runtime_ms": 3.418, "feasible": true, "vehicles": 4}}}], "summary": {"naive": {"total": 5264.4, "time_ms": 0.56, "feasible": 5}, "ortools": {"total": 2710.4, "time_ms": 10002.09, "feasible": 5}, "alphaevolve": {"total": 2731.6, "time_ms": 7.77, "feasible": 5}, "gap_ae_pct": 0.78, "gap_naive_pct": 94.23}, "evolution": {"seedScore": 0.6278, "steps": [{"n": 1, "score": 1.0, "t": 80}, {"n": 2, "score": 1.0, "t": 105}, {"n": 3, "score": 1.0, "t": 207}, {"n": 4, "score": 1.0, "t": 220}, {"n": 5, "score": 1.0, "t": 312}], "bestScore": 1, "bestBlock": "    import math\n    coords = instance[\"coords\"]\n\n    def distance(i, j):\n        pi, pj = coords[i], coords[j]\n        return ((pi[0] - pj[0])**2 + (pi[1] - pj[1])**2)**0.5\n\n    # 1. Clarke-Wright Savings algorithm to construct initial routes\n    routes = [[i] for i in range(1, n + 1)]\n    savings = []\n    for i in range(1, n + 1):\n        for j in range(i + 1, n + 1):\n            s = distance(0, i) + distance(0, j) - distance(i, j)\n            savings.append((s, i, j))\n    savings.sort(key=lambda x: x[0], reverse=True)\n\n    for s, i, j in savings:\n        r_i, r_j = None, None\n        for r_idx, r in enumerate(routes):\n            if r:\n                if r[0] == i or r[-1] == i:\n                    r_i = r_idx\n                if r[0] == j or r[-1] == j:\n                    r_j = r_idx\n        \n        if r_i is not None and r_j is not None and r_i != r_j:\n            demand_i = sum(demands[c] for c in routes[r_i])\n            demand_j = sum(demands[c] for c in routes[r_j])\n            if demand_i + demand_j <= capacity:\n                ri = routes[r_i]\n                rj = routes[r_j]\n                if ri[-1] == i and rj[0] == j:\n                    new_route = ri + rj\n                elif ri[0] == i and rj[-1] == j:\n                    new_route = rj + ri\n                elif ri[0] == i and rj[0] == j:\n                    new_route = ri[::-1] + rj\n                else:\n                    new_route = ri + rj[::-1]\n                \n                routes[r_i] = new_route\n                routes[r_j] = []\n                \n    routes = [r for r in routes if r]\n\n    # 2. Route Reduction: try to reduce routes to <= K by destroying the smallest routes\n    while len(routes) > num_vehicles:\n        route_demands = [sum(demands[c] for c in r) for r in routes]\n        min_idx = route_demands.index(min(route_demands))\n        min_route = routes[min_idx]\n        \n        temp_routes = [r[:] for idx, r in enumerate(routes) if idx != min_idx]\n        success = True\n        for customer in min_route:\n            customer_demand = demands[customer]\n            best_r_idx = None\n            best_insert_pos = None\n            best_increase = float('inf')\n            \n            for r_idx, r in enumerate(temp_routes):\n                r_demand = sum(demands[c] for c in r)\n                if r_demand + customer_demand <= capacity:\n                    path = [0] + r + [0]\n                    for pos in range(1, len(path)):\n                        increase = distance(path[pos-1], customer) + distance(customer, path[pos]) - distance(path[pos-1], path[pos])\n                        if increase < best_increase:\n                            best_increase = increase\n                            best_r_idx = r_idx\n                            best_insert_pos = pos - 1\n            \n            if best_r_idx is not None:\n                temp_routes[best_r_idx].insert(best_insert_pos, customer)\n            else:\n                success = False\n                break\n        \n        if success:\n            routes = temp_routes\n        else:\n            break\n\n    # 3. Sweep algorithm fallback if still over vehicle capacity\n    if len(routes) > num_vehicles:\n        angles = []\n        for c in range(1, n + 1):\n            dx = coords[c][0] - coords[0][0]\n            dy = coords[c][1] - coords[0][1]\n            angles.append((math.atan2(dy, dx), c))\n        angles.sort()\n        \n        fallback_routes = []\n        curr_route, curr_load = [], 0\n        for _, c in angles:\n            if curr_load + demands[c] > capacity:\n                fallback_routes.append(curr_route)\n                curr_route, curr_load = [], 0\n            curr_route.append(c)\n            curr_load += demands[c]\n        if curr_route:\n            fallback_routes.append(curr_route)\n            \n        if len(fallback_routes) <= num_vehicles or len(fallback_routes) < len(routes):\n            routes = fallback_routes\n\n    # 4. Local Search Optimization: Intra-route 2-opt and Inter-route Relocate/Swap\n    def optimize_route(route):\n        path = [0] + route + [0]\n        improved = True\n        while improved:\n            improved = False\n            for i in range(1, len(path) - 2):\n                for j in range(i + 1, len(path) - 1):\n                    old_dist = distance(path[i-1], path[i]) + distance(path[j], path[j+1])\n                    new_dist = distance(path[i-1], path[j]) + distance(path[i], path[j+1])\n                    if new_dist < old_dist - 1e-6:\n                        path[i:j+1] = reversed(path[i:j+1])\n                        improved = True\n        return path[1:-1]\n\n    for _ in range(100):\n        improved = False\n        # Intra-route 2-opt\n        for r_idx in range(len(routes)):\n            opt_r = optimize_route(routes[r_idx])\n            if opt_r != routes[r_idx]:\n                routes[r_idx] = opt_r\n                improved = True\n                \n        # Inter-route Relocate\n        relocated = False\n        for i in range(len(routes)):\n            for j in range(len(routes)):\n                if i == j:\n                    continue\n                for idx_i, customer in enumerate(routes[i]):\n                    demand_customer = demands[customer]\n                    demand_j = sum(demands[c] for c in routes[j])\n                    if demand_j + demand_customer <= capacity:\n                        path_i = [0] + routes[i] + [0]\n                        prev_c, next_c = path_i[idx_i], path_i[idx_i + 2]\n                        dist_change_i = distance(prev_c, next_c) - distance(prev_c, customer) - distance(customer, next_c)\n                        \n                        best_pos = None\n                        best_dist_change_j = float('inf')\n                        path_j = [0] + routes[j] + [0]\n                        for pos in range(1, len(path_j)):\n                            change = distance(path_j[pos-1], customer) + distance(customer, path_j[pos]) - distance(path_j[pos-1], path_j[pos])\n                            if change < best_dist_change_j:\n                                best_dist_change_j = change\n                                best_pos = pos - 1\n                                \n                        if dist_change_i + best_dist_change_j < -1e-6:\n                            routes[i].pop(idx_i)\n                            routes[j].insert(best_pos, customer)\n                            relocated = True\n                            improved = True\n                            break\n                if relocated:\n                    break\n            if relocated:\n                break\n                \n        # Inter-route Swap\n        swapped = False\n        for i in range(len(routes)):\n            for j in range(i + 1, len(routes)):\n                for idx_i, c_i in enumerate(routes[i]):\n                    for idx_j, c_j in enumerate(routes[j]):\n                        demand_i = sum(demands[c] for c in routes[i])\n                        demand_j = sum(demands[c] for c in routes[j])\n                        if demand_i - demands[c_i] + demands[c_j] <= capacity and \\\n                           demand_j - demands[c_j] + demands[c_i] <= capacity:\n                            path_i = [0] + routes[i] + [0]\n                            path_j = [0] + routes[j] + [0]\n                            \n                            prev_i, next_i = path_i[idx_i], path_i[idx_i + 2]\n                            prev_j, next_j = path_j[idx_j], path_j[idx_j + 2]\n                            \n                            old_dist = (distance(prev_i, c_i) + distance(c_i, next_i) +\n                                        distance(prev_j, c_j) + distance(c_j, next_j))\n                            new_dist = (distance(prev_i, c_j) + distance(c_j, next_i) +\n                                        distance(prev_j, c_i) + distance(c_i, next_j))\n                            \n                            if new_dist < old_dist - 1e-6:\n                                routes[i][idx_i] = c_j\n                                routes[j][idx_j] = c_i\n                                swapped = True\n                                improved = True\n                                break\n                    if swapped:\n                        break\n                if swapped:\n                    break\n                    \n        routes = [r for r in routes if r]\n        if not improved:\n            break\n\n    return routes", "diff": "--- seed\n+++ winner\n@@ -24,18 +24,204 @@\n     n = len(instance[\"coords\"]) - 1\n \n     # EVOLVE-BLOCK-START\n-    # Naive starting heuristic: first-fit by customer index, ignoring geometry.\n-    # Feasible but weak (worse than nearest-neighbour) \u2014 lots of room to evolve.\n-    routes = []\n-    route, load = [], 0\n-    for c in range(1, n + 1):\n-        if load + demands[c] > capacity:\n-            routes.append(route)\n-            route, load = [], 0\n-        route.append(c)\n-        load += demands[c]\n-    if route:\n-        routes.append(route)\n+    import math\n+    coords = instance[\"coords\"]\n+\n+    def distance(i, j):\n+        pi, pj = coords[i], coords[j]\n+        return ((pi[0] - pj[0])**2 + (pi[1] - pj[1])**2)**0.5\n+\n+    # 1. Clarke-Wright Savings algorithm to construct initial routes\n+    routes = [[i] for i in range(1, n + 1)]\n+    savings = []\n+    for i in range(1, n + 1):\n+        for j in range(i + 1, n + 1):\n+            s = distance(0, i) + distance(0, j) - distance(i, j)\n+            savings.append((s, i, j))\n+    savings.sort(key=lambda x: x[0], reverse=True)\n+\n+    for s, i, j in savings:\n+        r_i, r_j = None, None\n+        for r_idx, r in enumerate(routes):\n+            if r:\n+                if r[0] == i or r[-1] == i:\n+                    r_i = r_idx\n+                if r[0] == j or r[-1] == j:\n+                    r_j = r_idx\n+        \n+        if r_i is not None and r_j is not None and r_i != r_j:\n+            demand_i = sum(demands[c] for c in routes[r_i])\n+            demand_j = sum(demands[c] for c in routes[r_j])\n+            if demand_i + demand_j <= capacity:\n+                ri = routes[r_i]\n+                rj = routes[r_j]\n+                if ri[-1] == i and rj[0] == j:\n+                    new_route = ri + rj\n+                elif ri[0] == i and rj[-1] == j:\n+                    new_route = rj + ri\n+                elif ri[0] == i and rj[0] == j:\n+                    new_route = ri[::-1] + rj\n+                else:\n+                    new_route = ri + rj[::-1]\n+                \n+                routes[r_i] = new_route\n+                routes[r_j] = []\n+                \n+    routes = [r for r in routes if r]\n+\n+    # 2. Route Reduction: try to reduce routes to <= K by destroying the smallest routes\n+    while len(routes) > num_vehicles:\n+        route_demands = [sum(demands[c] for c in r) for r in routes]\n+        min_idx = route_demands.index(min(route_demands))\n+        min_route = routes[min_idx]\n+        \n+        temp_routes = [r[:] for idx, r in enumerate(routes) if idx != min_idx]\n+        success = True\n+        for customer in min_route:\n+            customer_demand = demands[customer]\n+            best_r_idx = None\n+            best_insert_pos = None\n+            best_increase = float('inf')\n+            \n+            for r_idx, r in enumerate(temp_routes):\n+                r_demand = sum(demands[c] for c in r)\n+                if r_demand + customer_demand <= capacity:\n+                    path = [0] + r + [0]\n+                    for pos in range(1, len(path)):\n+                        increase = distance(path[pos-1], customer) + distance(customer, path[pos]) - distance(path[pos-1], path[pos])\n+                        if increase < best_increase:\n+                            best_increase = increase\n+                            best_r_idx = r_idx\n+                            best_insert_pos = pos - 1\n+            \n+            if best_r_idx is not None:\n+                temp_routes[best_r_idx].insert(best_insert_pos, customer)\n+            else:\n+                success = False\n+                break\n+        \n+        if success:\n+            routes = temp_routes\n+        else:\n+            break\n+\n+    # 3. Sweep algorithm fallback if still over vehicle capacity\n+    if len(routes) > num_vehicles:\n+        angles = []\n+        for c in range(1, n + 1):\n+            dx = coords[c][0] - coords[0][0]\n+            dy = coords[c][1] - coords[0][1]\n+            angles.append((math.atan2(dy, dx), c))\n+        angles.sort()\n+        \n+        fallback_routes = []\n+        curr_route, curr_load = [], 0\n+        for _, c in angles:\n+            if curr_load + demands[c] > capacity:\n+                fallback_routes.append(curr_route)\n+                curr_route, curr_load = [], 0\n+            curr_route.append(c)\n+            curr_load += demands[c]\n+        if curr_route:\n+            fallback_routes.append(curr_route)\n+            \n+        if len(fallback_routes) <= num_vehicles or len(fallback_routes) < len(routes):\n+            routes = fallback_routes\n+\n+    # 4. Local Search Optimization: Intra-route 2-opt and Inter-route Relocate/Swap\n+    def optimize_route(route):\n+        path = [0] + route + [0]\n+        improved = True\n+        while improved:\n+            improved = False\n+            for i in range(1, len(path) - 2):\n+                for j in range(i + 1, len(path) - 1):\n+                    old_dist = distance(path[i-1], path[i]) + distance(path[j], path[j+1])\n+                    new_dist = distance(path[i-1], path[j]) + distance(path[i], path[j+1])\n+                    if new_dist < old_dist - 1e-6:\n+                        path[i:j+1] = reversed(path[i:j+1])\n+                        improved = True\n+        return path[1:-1]\n+\n+    for _ in range(100):\n+        improved = False\n+        # Intra-route 2-opt\n+        for r_idx in range(len(routes)):\n+            opt_r = optimize_route(routes[r_idx])\n+            if opt_r != routes[r_idx]:\n+                routes[r_idx] = opt_r\n+                improved = True\n+                \n+        # Inter-route Relocate\n+        relocated = False\n+        for i in range(len(routes)):\n+            for j in range(len(routes)):\n+                if i == j:\n+                    continue\n+                for idx_i, customer in enumerate(routes[i]):\n+                    demand_customer = demands[customer]\n+                    demand_j = sum(demands[c] for c in routes[j])\n+                    if demand_j + demand_customer <= capacity:\n+                        path_i = [0] + routes[i] + [0]\n+                        prev_c, next_c = path_i[idx_i], path_i[idx_i + 2]\n+                        dist_change_i = distance(prev_c, next_c) - distance(prev_c, customer) - distance(customer, next_c)\n+                        \n+                        best_pos = None\n+                        best_dist_change_j = float('inf')\n+                        path_j = [0] + routes[j] + [0]\n+                        for pos in range(1, len(path_j)):\n+                            change = distance(path_j[pos-1], customer) + distance(customer, path_j[pos]) - distance(path_j[pos-1], path_j[pos])\n+                            if change < best_dist_change_j:\n+                                best_dist_change_j = change\n+                                best_pos = pos - 1\n+                                \n+                        if dist_change_i + best_dist_change_j < -1e-6:\n+                            routes[i].pop(idx_i)\n+                            routes[j].insert(best_pos, customer)\n+                            relocated = True\n+                            improved = True\n+                            break\n+                if relocated:\n+                    break\n+            if relocated:\n+                break\n+                \n+        # Inter-route Swap\n+        swapped = False\n+        for i in range(len(routes)):\n+            for j in range(i + 1, len(routes)):\n+                for idx_i, c_i in enumerate(routes[i]):\n+                    for idx_j, c_j in enumerate(routes[j]):\n+                        demand_i = sum(demands[c] for c in routes[i])\n+                        demand_j = sum(demands[c] for c in routes[j])\n+                        if demand_i - demands[c_i] + demands[c_j] <= capacity and \\\n+                           demand_j - demands[c_j] + demands[c_i] <= capacity:\n+                            path_i = [0] + routes[i] + [0]\n+                            path_j = [0] + routes[j] + [0]\n+                            \n+                            prev_i, next_i = path_i[idx_i], path_i[idx_i + 2]\n+                            prev_j, next_j = path_j[idx_j], path_j[idx_j + 2]\n+                            \n+                            old_dist = (distance(prev_i, c_i) + distance(c_i, next_i) +\n+                                        distance(prev_j, c_j) + distance(c_j, next_j))\n+                            new_dist = (distance(prev_i, c_j) + distance(c_j, next_i) +\n+                                        distance(prev_j, c_i) + distance(c_i, next_j))\n+                            \n+                            if new_dist < old_dist - 1e-6:\n+                                routes[i][idx_i] = c_j\n+                                routes[j][idx_j] = c_i\n+                                swapped = True\n+                                improved = True\n+                                break\n+                    if swapped:\n+                        break\n+                if swapped:\n+                    break\n+                    \n+        routes = [r for r in routes if r]\n+        if not improved:\n+            break\n+\n     return routes\n     # EVOLVE-BLOCK-END\n "}};
+const COLORS = { naive:'#f87171', ortools:'#38bdf8', alphaevolve:'#22c55e' };
+const LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve' };
+const ROUTE_PALETTE = [0x38bdf8,0xf472b6,0x22c55e,0xf59e0b,0xa78bfa,0xf87171,0x2dd4bf,0xfacc15];
+const SUB = 14;                 // subdivisions per edge (smooth reveal)
+const DURATION = 3.2;           // seconds for a full draw
+const state = { inst:0, playing:false, p:0, speed:1, show:{naive:true,ortools:true,alphaevolve:true} };
+const scenes = {};
+
+// ---------- three.js scene per method ----------
+class RouteScene {
+  constructor(canvas, key){
+    this.key = key;
+    this.renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+    this.scene = new THREE.Scene();
+    const cm = DATA.coordMax, d = cm*1.7;
+    this.camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
+    this.camera.position.set(0, -d*0.15, d);
+    this.camera.up.set(0,1,0);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enablePan = false; this.controls.enableDamping = true;
+    this.scene.add(new THREE.AmbientLight(0xffffff, .9));
+    const pl = new THREE.PointLight(0xffffff, .6); pl.position.set(0,0,cm); this.scene.add(pl);
+    const grid = new THREE.GridHelper(cm, 10, 0x1e293b, 0x152036);
+    grid.rotation.x = Math.PI/2; this.scene.add(grid);
+    this.group = new THREE.Group(); this.scene.add(this.group);
+    this.routes = [];
+  }
+  clear(){ this.group.clear(); this.routes = []; }
+  setInstance(inst){
+    this.clear();
+    const cm = DATA.coordMax, off = cm/2;
+    const P = (i)=> new THREE.Vector3(inst.coords[i][0]-off, inst.coords[i][1]-off, 0);
+    // nodes
+    inst.coords.forEach((c,i)=>{
+      if(i===0){
+        const m = new THREE.Mesh(new THREE.OctahedronGeometry(2.6),
+          new THREE.MeshStandardMaterial({color:0xffd166, emissive:0x7a5b00, emissiveIntensity:.5}));
+        m.position.copy(P(0)); this.group.add(m);
+      } else {
+        const r = 1.1 + inst.demands[i]*0.10;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r,16,16),
+          new THREE.MeshStandardMaterial({color:0x94a3b8}));
+        m.position.copy(P(i)); this.group.add(m);
+      }
+    });
+    // routes (dense polylines + moving vehicle markers)
+    const res = inst.methods[this.key];
+    (res.routes||[]).forEach((r, ri)=>{
+      if(!r.length) return;
+      const col = ROUTE_PALETTE[ri % ROUTE_PALETTE.length];
+      const tour = [0, ...r, 0];
+      const pts = [], cum = [0];
+      for(let k=0;k<tour.length-1;k++){
+        const a=P(tour[k]), b=P(tour[k+1]);
+        for(let s=0;s<SUB;s++){ pts.push(a.clone().lerp(b, s/SUB)); }
+      }
+      pts.push(P(0));
+      for(let k=1;k<pts.length;k++) cum.push(cum[k-1] + pts[k].distanceTo(pts[k-1]));
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({color:col}));
+      line.geometry.setDrawRange(0,1); this.group.add(line);
+      const veh = new THREE.Mesh(new THREE.SphereGeometry(1.8,12,12),
+        new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:.6}));
+      this.group.add(veh);
+      this.routes.push({pts, cum, line, veh, len:cum[cum.length-1]});
+    });
+  }
+  update(p){
+    let revealed = 0;
+    for(const r of this.routes){
+      const n = r.pts.length;
+      const count = Math.max(1, Math.floor(p*(n-1))+1);
+      r.line.geometry.setDrawRange(0, count);
+      const idx = Math.min(count-1, n-1);
+      r.veh.position.copy(r.pts[idx]);
+      revealed += r.cum[idx];
+    }
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+    return revealed;
+  }
+  resize(){
+    const c = this.renderer.domElement, w = c.clientWidth, h = c.clientHeight;
+    if(c.width!==w || c.height!==h){ this.renderer.setSize(w,h,false);
+      this.camera.aspect = w/h; this.camera.updateProjectionMatrix(); }
+  }
+}
+
+// ---------- build UI from DATA ----------
+function fmt(n){ return n==null? '—' : (Math.round(n*10)/10).toLocaleString(); }
+
+function renderMeta(){
+  const m = DATA.meta;
+  document.getElementById('metachips').innerHTML =
+    `<span class="chip">model: ${m.model}</span>`+
+    `<span class="chip">${DATA.instances.length} instances</span>`+
+    (m.candidates?`<span class="chip">${m.candidates} candidates evolved</span>`:'')+
+    (m.outputTokens?`<span class="chip">${(+m.outputTokens).toLocaleString()} output tokens</span>`:'');
+}
+
+function renderCards(){
+  const s = DATA.summary, best = Math.min(s.naive.total, s.ortools.total, s.alphaevolve.total);
+  document.getElementById('cards').innerHTML = ['naive','ortools','alphaevolve'].map(k=>{
+    const d = s[k], gap = k==='ortools'? null : (k==='naive'? s.gap_naive_pct : s.gap_ae_pct);
+    const win = d.total===best;
+    return `<div class="card" style="--c:${COLORS[k]}">
+      ${win?'<span class="tag win">shortest</span>':''}
+      <div class="name" style="color:${COLORS[k]}">${LABELS[k]}</div>
+      <div class="dist">${fmt(d.total)}</div>
+      <div class="sub">total distance · ${d.time_ms<10?d.time_ms.toFixed(2):Math.round(d.time_ms)} ms total`+
+      (gap==null?' · baseline':` · ${gap>0?'+':''}${gap}% vs OR-Tools`)+`</div></div>`;
+  }).join('');
+}
+
+function renderControls(){
+  document.getElementById('instSel').innerHTML = DATA.instances.map((x,i)=>
+    `<button data-i="${i}" class="${i===state.inst?'active':''}">${x.name} (N=${x.N})</button>`).join('');
+  document.getElementById('instSel').onclick = (e)=>{
+    const b = e.target.closest('button'); if(!b) return;
+    state.inst = +b.dataset.i; state.p = 0; state.playing = true;
+    document.querySelectorAll('#instSel button').forEach(x=>x.classList.toggle('active', x===b));
+    loadInstance(); document.getElementById('play').textContent='⏸ Pause';
+  };
+  document.getElementById('methTogs').innerHTML = ['naive','ortools','alphaevolve'].map(k=>
+    `<label class="tog"><input type="checkbox" data-k="${k}" checked>
+      <span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</label>`).join(' ');
+  document.getElementById('methTogs').onchange = (e)=>{
+    state.show[e.target.dataset.k] = e.target.checked; layoutScenes();
+  };
+  document.getElementById('play').onclick = ()=>{
+    if(state.p>=1) state.p=0;
+    state.playing = !state.playing;
+    document.getElementById('play').textContent = state.playing?'⏸ Pause':'▶ Play';
+  };
+  document.getElementById('speed').oninput = (e)=> state.speed = +e.target.value;
+}
+
+function layoutScenes(){
+  const host = document.getElementById('scenes'); host.innerHTML='';
+  const shown = ['naive','ortools','alphaevolve'].filter(k=>state.show[k]);
+  host.style.gridTemplateColumns = `repeat(${Math.max(1,shown.length)},1fr)`;
+  for(const k of shown){
+    const div = document.createElement('div'); div.className='scene';
+    div.innerHTML = `<h3><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</h3>
+      <canvas id="cv-${k}"></canvas>
+      <div class="readout"><span class="muted">distance</span>
+        <b id="ro-${k}" style="color:${COLORS[k]}">0</b></div>`;
+    host.appendChild(div);
+    scenes[k] = new RouteScene(div.querySelector('canvas'), k);
+  }
+  loadInstance();
+}
+
+function loadInstance(){
+  const inst = DATA.instances[state.inst];
+  for(const k in scenes){ scenes[k].resize(); scenes[k].setInstance(inst); }
+}
+
+function renderBars(){
+  const s = DATA.summary, max = Math.max(s.naive.total, s.ortools.total, s.alphaevolve.total);
+  document.getElementById('bars').innerHTML = ['naive','ortools','alphaevolve'].map(k=>{
+    const d = s[k];
+    return `<div class="bar"><span style="color:${COLORS[k]}">${LABELS[k]}</span>
+      <div class="track"><div class="fill" style="width:${d.total/max*100}%;background:${COLORS[k]}"></div></div>
+      <span style="text-align:right">${fmt(d.total)}</span></div>`;
+  }).join('');
+}
+
+function renderSpark(){
+  const ev = DATA.evolution, pts = [{n:'seed',v:ev.seedScore||0}]
+    .concat((ev.steps||[]).map(s=>({n:'#'+s.n, v:s.score})));
+  const W=520,H=120,pad=26, n=Math.max(1,pts.length);
+  const bw=(W-2*pad)/n*0.62;
+  const bars = pts.map((p,i)=>{
+    const x=pad+(W-2*pad)*(i+0.5)/n - bw/2, h=(H-2*pad)*Math.max(0,Math.min(1,p.v)), y=H-pad-h;
+    const c = i===0? '#64748b' : (p.v>=(ev.bestScore||1)-1e-9?'#22c55e':'#38bdf8');
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${c}"><title>${p.n}: ${p.v}</title></rect>`+
+      `<text x="${(x+bw/2).toFixed(1)}" y="${H-pad+13}" text-anchor="middle" font-size="10" fill="#94a3b8">${p.n}</text>`;
+  }).join('');
+  document.getElementById('spark').innerHTML =
+    `<svg class="spark" viewBox="0 0 ${W} ${H}"><line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#334155"/>${bars}</svg>
+     <div class="muted" style="font-size:12px">grey = seed · green = best. Metric saturated at 1.0 (all evolved beat nearest-neighbour).</div>`;
+}
+
+function renderCode(){
+  const el = document.getElementById('code');
+  el.textContent = (DATA.evolution.bestBlock || '(no evolved code found)');
+  if(window.hljs) hljs.highlightElement(el);
+}
+
+// ---------- animation loop ----------
+let last = performance.now();
+function tick(now){
+  const dt = (now-last)/1000; last = now;
+  if(state.playing){ state.p = Math.min(1, state.p + dt*state.speed/DURATION);
+    if(state.p>=1){ state.playing=false; document.getElementById('play').textContent='▶ Replay'; } }
+  for(const k in scenes){
+    scenes[k].resize();
+    const dist = scenes[k].update(state.p);
+    const ro = document.getElementById('ro-'+k);
+    if(ro) ro.textContent = Math.round(dist).toLocaleString();
+  }
+  requestAnimationFrame(tick);
+}
+
+function renderAll(){
+  renderMeta(); renderCards(); renderControls(); layoutScenes(); renderBars(); renderSpark(); renderCode();
+  state.p = 0; state.playing = true; document.getElementById('play').textContent='⏸ Pause';
+}
+
+// ---------- drag & drop a different run ----------
+const drop = document.getElementById('drop'), fileIn = document.getElementById('file');
+drop.onclick = ()=> fileIn.click();
+fileIn.onchange = (e)=> e.target.files[0] && readFile(e.target.files[0]);
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hover');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hover');}));
+drop.addEventListener('drop', e=>{ const f=e.dataTransfer.files[0]; if(f) readFile(f); });
+function readFile(f){ const r=new FileReader(); r.onload=()=>{ try{ DATA=JSON.parse(r.result);
+  state.inst=0; renderAll(); }catch(err){ alert('Invalid viz_data.json: '+err); } }; r.readAsText(f); }
+
+renderAll();
+requestAnimationFrame(tick);
+</script>
+</body></html>
