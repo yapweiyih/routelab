@@ -2,7 +2,7 @@
 
 Reads run_results.json (written by run_cloud.py), extracts result.bestCode, and imports
 its solve() function. Falls back to the seed program if no winner is available.
-Shared by dashboard.py and server.py.
+Shared by vizdata.py and server.py.
 """
 import json
 import os

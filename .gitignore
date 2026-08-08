@@ -10,7 +10,4 @@ __pycache__/
 
 # generated tutorial artifacts (produced by the runs; regenerate locally)
 tutorial*/report.html
-tutorial*/dashboard.html
-tutorial*/comparison.html
-tutorial*/viz_data.json
 tutorial*/run_results.json

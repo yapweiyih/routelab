@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RouteLab — Naive vs OR-Tools vs AlphaEvolve</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<style>
+  :root { color-scheme: dark;
+    --naive:#f87171; --ortools:#38bdf8; --ae:#22c55e; --bg:#0b1020; --panel:#111a2e; --line:#24314d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #16223f 0%, var(--bg) 60%);
+         color:#e2e8f0; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; }
+  a { color:#7dd3fc; }
+  .muted { color:#94a3b8; }
+  .chip { display:inline-block; background:#1e293b; border:1px solid var(--line);
+    border-radius:999px; padding:3px 11px; font-size:12px; margin:2px 4px 2px 0; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.09em; color:#94a3b8; margin:30px 0 12px;
+       border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  button { background:#1e293b; color:#e2e8f0; border:1px solid var(--line); border-radius:8px;
+    padding:7px 11px; font-size:13px; cursor:pointer; } button:hover { border-color:#64748b; }
+  /* ---- header + tabs ---- */
+  header.top { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:18px;
+    padding:12px 20px; background:rgba(11,16,32,.9); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .brand { font-size:19px; font-weight:800; } .brand .sub { font-size:12px; color:#94a3b8; font-weight:400; margin-left:8px; }
+  .tabs { margin-left:auto; display:flex; gap:6px; }
+  .tabs button { font-weight:600; font-size:14px; padding:8px 16px; }
+  .tabs button.active { background:#2563eb; border-color:#2563eb; }
+  .tab { display:none; } .tab.active { display:block; }
+  .wrap { max-width:1180px; margin:0 auto; padding:22px 20px 90px; }
+  /* ---- ELI5 explainer ---- */
+  .eli5 { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px 20px; margin-bottom:8px; }
+  .e-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:12px 0; }
+  .e-card { background:#0d1526; border:1px solid var(--line); border-left:4px solid var(--c,#334155);
+    border-radius:12px; padding:12px 14px; }
+  .e-card h3 { margin:0 0 6px; font-size:14px; } .e-card p { margin:0; font-size:12.8px; color:#cbd5e1; }
+  /* ---- dashboard ---- */
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:20px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; position:relative; overflow:hidden; }
+  .card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c); }
+  .card .name { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:#cbd5e1; }
+  .card .dist { font-size:32px; font-weight:800; margin:4px 0; }
+  .card .sub { font-size:12px; color:#94a3b8; }
+  .card .tag { position:absolute; right:12px; top:12px; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; }
+  .win { background:rgba(34,197,94,.16); color:#22c55e; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; background:var(--panel);
+    border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .seg { display:flex; gap:4px; flex-wrap:wrap; }
+  .seg button.active { background:#2563eb; border-color:#2563eb; font-weight:600; }
+  input[type=range]{ accent-color:#38bdf8; }
+  label.tog { font-size:13px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+  .scenes { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:14px; }
+  .scene { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px; }
+  .scene h3 { margin:2px 0 8px; font-size:14px; display:flex; align-items:center; gap:8px; }
+  .scene canvas { width:100%; height:280px; display:block; border-radius:8px; background:#070b16; }
+  .readout { display:flex; justify-content:space-between; font-size:13px; margin-top:8px; }
+  .readout b { font-size:18px; }
+  .bars { display:flex; flex-direction:column; gap:10px; }
+  .bar { display:grid; grid-template-columns:120px 1fr 120px; align-items:center; gap:10px; font-size:13px; }
+  .bar .track { background:#0f172a; border:1px solid var(--line); border-radius:6px; height:22px; overflow:hidden; }
+  .bar .fill { height:100%; border-radius:6px; transition:width .6s ease; }
+  pre { margin:0; background:#0d1526; border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; max-height:420px; }
+  code { font:13px/1.5 "SF Mono",Consolas,Menlo,monospace; }
+  .drop { border:1.5px dashed var(--line); border-radius:12px; padding:14px; text-align:center; color:#94a3b8; font-size:13px; margin-top:16px; }
+  .drop.hover { border-color:#38bdf8; color:#e2e8f0; background:rgba(56,189,248,.06); }
+  .spark { width:100%; max-width:520px; }
+  /* ---- map tab ---- */
+  .maplayout { display:flex; gap:14px; padding:16px 20px; }
+  .panel { width:330px; flex:0 0 330px; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:14px 16px; max-height:82vh; overflow:auto; }
+  #map { flex:1; height:82vh; border-radius:14px; border:1px solid var(--line); }
+  .panel h1 { font-size:17px; margin:0 0 2px; }
+  .row { display:flex; gap:8px; align-items:center; margin:10px 0; flex-wrap:wrap; }
+  .row.seg button { flex:1; }
+  button.primary { background:#16a34a; border-color:#16a34a; font-weight:700; }
+  input[type=number] { width:64px; background:#0f172a; color:#e2e8f0; border:1px solid var(--line); border-radius:7px; padding:6px 8px; }
+  label { font-size:12px; color:#cbd5e1; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; font-size:12.5px; }
+  th,td { padding:6px 6px; text-align:right; border-bottom:1px solid #1e293b; }
+  th:first-child,td:first-child { text-align:left; }
+  .hint { font-size:12px; color:#94a3b8; margin-top:8px; }
+  .err { color:#f87171; font-size:12px; margin-top:6px; }
+  details.rules { background:#0f1830; border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:10px 0; }
+  details.rules summary { cursor:pointer; font-weight:600; font-size:13px; color:#cbd5e1; }
+  details.rules ul { margin:8px 0 2px; padding-left:18px; font-size:12.5px; color:#cbd5e1; }
+  details.rules li { margin:4px 0; } details.rules b { color:#e2e8f0; }
+  #methodSel button { flex:1; font-weight:600; }
+  #methodSel button.active { background:#7c3aed; border-color:#7c3aed; }
+  .banner { margin:10px 0 4px; padding:8px 10px; border-radius:9px; background:#2b1d52; border:1px solid #7c3aed;
+    font-size:13px; font-weight:700; display:flex; align-items:center; gap:8px; }
+  .legend .lg-title { font-size:12px; color:#94a3b8; margin:8px 0 4px; }
+  .legend .veh { display:flex; align-items:center; gap:8px; font-size:12.5px; margin:3px 0; }
+  .swatch { width:22px; height:5px; border-radius:3px; flex:0 0 auto; }
+  .full { color:#f59e0b; }
+  @media (max-width:900px){ .cards,.scenes,.e-grid{ grid-template-columns:1fr; } .maplayout{ flex-direction:column; } #map{ height:60vh; } .panel{ width:auto; flex:auto; } }
+</style></head>
+<body>
+<header class="top">
+  <div class="brand">🧬 RouteLab <span class="sub">Vehicle Routing — Naive · OR-Tools · AlphaEvolve</span></div>
+  <nav class="tabs">
+    <button data-tab="dash" class="active">📊 Dashboard</button>
+    <button data-tab="map">🇸🇬 Live Map</button>
+  </nav>
+</header>
+
+<!-- ================= DASHBOARD TAB ================= -->
+<section id="tab-dash" class="tab active"><div class="wrap">
+  <div class="eli5">
+    <h2 style="border:none;margin:0 0 4px">New here? Start with this 👇</h2>
+    <div class="e-grid">
+      <div class="e-card">
+        <h3>🎯 The problem (VRP)</h3>
+        <p>A <b>depot</b> must deliver to many <b>stops</b> using a few <b>vehicles</b>. Each vehicle
+        carries a limited load (<b>capacity</b>) and each stop needs some amount (<b>demand</b>).
+        Goal: visit every stop with the <b>least total driving distance</b>, using ≤ the vehicles you have.</p>
+      </div>
+      <div class="e-card" style="--c:var(--naive)">
+        <h3>🐌 Naive</h3>
+        <p>A dumb baseline: pack stops into a truck in list order until it's full, then start another.
+        Ignores geography, so routes zig-zag. Shows what "no planning" costs.</p>
+      </div>
+      <div class="e-card" style="--c:var(--ortools)">
+        <h3>🧭 OR-Tools</h3>
+        <p>Google's classic optimisation <b>solver</b>. Searches hard for near-optimal routes for
+        <i>this exact</i> problem — excellent, but takes seconds and must re-solve every new problem.</p>
+      </div>
+      <div class="e-card" style="--c:var(--ae)">
+        <h3>🧬 AlphaEvolve</h3>
+        <p>Rather than solve one problem, an LLM <b>evolves a reusable strategy (code)</b> graded by a
+        judge. The evolved heuristic runs in milliseconds on <i>any</i> problem — here nearly matching
+        OR-Tools while being ~1000× faster.</p>
+      </div>
+    </div>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">How to read this: each
+      <b>coloured line = one vehicle's route</b> (a loop from the depot ◆). Press <b>Play</b> to watch
+      routes build while the counters race to each method's total distance — <b>shorter is better</b>.
+      Then try the <b>Live Map</b> tab with your own stops on real Singapore roads.</p>
+  </div>
+
+  <div id="metachips" class="muted"></div>
+  <div id="cards" class="cards"></div>
+
+  <h2>Animated routes — press Play; drag a panel to rotate in 3D</h2>
+  <div class="controls">
+    <div class="seg" id="instSel"></div>
+    <span style="flex:1"></span>
+    <button id="play">▶ Play</button>
+    <label class="tog">speed <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1"></label>
+    <span id="methTogs"></span>
+  </div>
+  <div class="scenes" id="scenes"></div>
+
+  <h2>Total distance across all instances (shorter = better)</h2>
+  <div class="bars" id="bars"></div>
+
+  <h2>AlphaEvolve score progression (how the heuristic improved)</h2>
+  <div id="spark"></div>
+
+  <h2>The heuristic AlphaEvolve evolved</h2>
+  <pre><code class="language-python" id="code"></code></pre>
+
+  <div class="drop" id="drop">⤓ Drop a <b>viz_data.json</b> here (or click) to load a different run</div>
+  <input type="file" id="file" accept="application/json" style="display:none">
+</div></section>
+
+<!-- ================= LIVE MAP TAB ================= -->
+<section id="tab-map" class="tab"><div class="maplayout">
+  <div class="panel">
+    <h1>🇸🇬 Drop your own stops</h1>
+    <div class="muted">Place a depot and stops on real Singapore roads, then solve with all three methods.</div>
+    <details class="rules">
+      <summary>ℹ️ How it works & the rules</summary>
+      <ul>
+        <li>🔴 <b>Depot (★)</b> = the hub. Every vehicle starts and ends here.</li>
+        <li>⚪ <b>Stops</b> = customers. The <b>number in each circle is that stop's demand</b>.</li>
+        <li><b>Vehicles (K)</b> = trucks available → max number of routes.</li>
+        <li><b>Capacity (Q)</b> = how much one truck carries per trip.</li>
+        <li><b>Rule:</b> each route's demands must sum to <b>≤ capacity</b> — that's why stops split into trips.</li>
+        <li>🌈 Each <b>colour = one vehicle's route</b> (not an algorithm).</li>
+        <li>✏️ <b>Edit:</b> click a stop to remove it, or drag any marker (incl. depot) to move it.</li>
+      </ul>
+    </details>
+    <div class="row seg">
+      <button id="mDepot">📍 Place depot</button>
+      <button id="mStop" class="active">📦 Place stop</button>
+    </div>
+    <div class="row">
+      <label>stop demand <input type="number" id="demand" value="2" min="1" max="20"></label>
+      <label>vehicles <input type="number" id="veh" value="4" min="1" max="10"></label>
+      <label>capacity <input type="number" id="cap" value="12" min="1" max="99"></label>
+    </div>
+    <div class="row"><label><input type="checkbox" id="roads" checked> 🛣 follow actual roads (Routes API)</label></div>
+    <div class="row">
+      <button class="primary" id="solve">▶ Solve</button>
+      <button id="sample">Load Singapore sample</button>
+      <button id="clear">Clear</button>
+    </div>
+    <div id="err" class="err"></div>
+    <div id="warn" class="hint" style="color:#f59e0b"></div>
+    <div id="results" style="display:none">
+      <div class="muted" style="margin-top:6px">Choose which algorithm to show on the map:</div>
+      <div class="row seg" id="methodSel">
+        <button data-m="naive">🐌 Naive</button>
+        <button data-m="ortools">🧭 OR-Tools</button>
+        <button data-m="alphaevolve" class="active">🧬 AlphaEvolve</button>
+      </div>
+      <div class="banner" id="showing">🗺 Showing on map: —</div>
+      <div class="legend" id="legend"></div>
+      <table id="tbl"></table>
+      <div class="hint" id="metaline"></div>
+    </div>
+    <div class="hint">OR-Tools time-limited to 3s. Distances follow real roads when 🛣 is on.</div>
+  </div>
+  <div id="map"></div>
+</div></section>
+
+<!-- ================= DASHBOARD SCRIPT (three.js) ================= -->
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+let DATA = __DATA__;
+const COLORS = { naive:'#f87171', ortools:'#38bdf8', alphaevolve:'#22c55e' };
+const LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve' };
+const ROUTE_PALETTE = [0x38bdf8,0xf472b6,0x22c55e,0xf59e0b,0xa78bfa,0xfb7185,0x2dd4bf,0xfacc15];
+const SUB = 14, DURATION = 3.2;
+const state = { inst:0, playing:false, p:0, speed:1, show:{naive:true,ortools:true,alphaevolve:true} };
+const scenes = {};
+
+class RouteScene {
+  constructor(canvas, key){
+    this.key = key;
+    this.renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+    this.scene = new THREE.Scene();
+    const cm = DATA.coordMax, d = cm*1.7;
+    this.camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
+    this.camera.position.set(0, -d*0.15, d); this.camera.up.set(0,1,0);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enablePan = false; this.controls.enableDamping = true;
+    this.scene.add(new THREE.AmbientLight(0xffffff, .9));
+    const pl = new THREE.PointLight(0xffffff, .6); pl.position.set(0,0,cm); this.scene.add(pl);
+    const grid = new THREE.GridHelper(cm, 10, 0x1e293b, 0x152036); grid.rotation.x = Math.PI/2; this.scene.add(grid);
+    this.group = new THREE.Group(); this.scene.add(this.group); this.routes = [];
+  }
+  clear(){ this.group.clear(); this.routes = []; }
+  setInstance(inst){
+    this.clear();
+    const cm = DATA.coordMax, off = cm/2;
+    const P = (i)=> new THREE.Vector3(inst.coords[i][0]-off, inst.coords[i][1]-off, 0);
+    inst.coords.forEach((c,i)=>{
+      if(i===0){ const m = new THREE.Mesh(new THREE.OctahedronGeometry(2.6),
+          new THREE.MeshStandardMaterial({color:0xffd166, emissive:0x7a5b00, emissiveIntensity:.5}));
+        m.position.copy(P(0)); this.group.add(m);
+      } else { const r = 1.1 + inst.demands[i]*0.10;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r,16,16), new THREE.MeshStandardMaterial({color:0x94a3b8}));
+        m.position.copy(P(i)); this.group.add(m); }
+    });
+    const res = inst.methods[this.key];
+    (res.routes||[]).forEach((r, ri)=>{
+      if(!r.length) return;
+      const col = ROUTE_PALETTE[ri % ROUTE_PALETTE.length];
+      const tour = [0, ...r, 0]; const pts = [], cum = [0];
+      for(let k=0;k<tour.length-1;k++){ const a=P(tour[k]), b=P(tour[k+1]);
+        for(let s=0;s<SUB;s++){ pts.push(a.clone().lerp(b, s/SUB)); } }
+      pts.push(P(0));
+      for(let k=1;k<pts.length;k++) cum.push(cum[k-1] + pts[k].distanceTo(pts[k-1]));
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({color:col}));
+      line.geometry.setDrawRange(0,1); this.group.add(line);
+      const veh = new THREE.Mesh(new THREE.SphereGeometry(1.8,12,12),
+        new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:.6}));
+      this.group.add(veh);
+      this.routes.push({pts, cum, line, veh});
+    });
+  }
+  update(p){
+    let revealed = 0;
+    for(const r of this.routes){
+      const n = r.pts.length, count = Math.max(1, Math.floor(p*(n-1))+1);
+      r.line.geometry.setDrawRange(0, count);
+      const idx = Math.min(count-1, n-1); r.veh.position.copy(r.pts[idx]); revealed += r.cum[idx];
+    }
+    this.controls.update(); this.renderer.render(this.scene, this.camera); return revealed;
+  }
+  resize(){
+    const c = this.renderer.domElement, w = c.clientWidth, h = c.clientHeight;
+    if(w>0 && h>0 && (c.width!==w || c.height!==h)){ this.renderer.setSize(w,h,false);
+      this.camera.aspect = w/h; this.camera.updateProjectionMatrix(); }
+  }
+}
+
+const fmt = (n)=> n==null? '—' : (Math.round(n*10)/10).toLocaleString();
+
+function renderMeta(){
+  const m = DATA.meta;
+  document.getElementById('metachips').innerHTML =
+    `<span class="chip">model: ${m.model}</span><span class="chip">${DATA.instances.length} instances</span>`+
+    (m.candidates?`<span class="chip">${m.candidates} candidates evolved</span>`:'')+
+    (m.outputTokens?`<span class="chip">${(+m.outputTokens).toLocaleString()} output tokens</span>`:'');
+}
+function renderCards(){
+  const s = DATA.summary, best = Math.min(s.naive.total, s.ortools.total, s.alphaevolve.total);
+  document.getElementById('cards').innerHTML = ['naive','ortools','alphaevolve'].map(k=>{
+    const d = s[k], gap = k==='ortools'? null : (k==='naive'? s.gap_naive_pct : s.gap_ae_pct), win = d.total===best;
+    return `<div class="card" style="--c:${COLORS[k]}">${win?'<span class="tag win">shortest</span>':''}
+      <div class="name" style="color:${COLORS[k]}">${LABELS[k]}</div><div class="dist">${fmt(d.total)}</div>
+      <div class="sub">total distance · ${d.time_ms<10?d.time_ms.toFixed(2):Math.round(d.time_ms)} ms total`+
+      (gap==null?' · baseline':` · ${gap>0?'+':''}${gap}% vs OR-Tools`)+`</div></div>`;
+  }).join('');
+}
+function renderControls(){
+  document.getElementById('instSel').innerHTML = DATA.instances.map((x,i)=>
+    `<button data-i="${i}" class="${i===state.inst?'active':''}">${x.name} (N=${x.N})</button>`).join('');
+  document.getElementById('instSel').onclick = (e)=>{ const b = e.target.closest('button'); if(!b) return;
+    state.inst = +b.dataset.i; state.p = 0; state.playing = true;
+    document.querySelectorAll('#instSel button').forEach(x=>x.classList.toggle('active', x===b));
+    loadInstance(); document.getElementById('play').textContent='⏸ Pause'; };
+  document.getElementById('methTogs').innerHTML = ['naive','ortools','alphaevolve'].map(k=>
+    `<label class="tog"><input type="checkbox" data-k="${k}" checked><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</label>`).join(' ');
+  document.getElementById('methTogs').onchange = (e)=>{ state.show[e.target.dataset.k] = e.target.checked; layoutScenes(); };
+  document.getElementById('play').onclick = ()=>{ if(state.p>=1) state.p=0; state.playing = !state.playing;
+    document.getElementById('play').textContent = state.playing?'⏸ Pause':'▶ Play'; };
+  document.getElementById('speed').oninput = (e)=> state.speed = +e.target.value;
+}
+function layoutScenes(){
+  const host = document.getElementById('scenes'); host.innerHTML='';
+  const shown = ['naive','ortools','alphaevolve'].filter(k=>state.show[k]);
+  host.style.gridTemplateColumns = `repeat(${Math.max(1,shown.length)},1fr)`;
+  for(const k of shown){ const div = document.createElement('div'); div.className='scene';
+    div.innerHTML = `<h3><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</h3>
+      <canvas id="cv-${k}"></canvas><div class="readout"><span class="muted">distance</span>
+        <b id="ro-${k}" style="color:${COLORS[k]}">0</b></div>`;
+    host.appendChild(div); scenes[k] = new RouteScene(div.querySelector('canvas'), k); }
+  loadInstance();
+}
+function loadInstance(){ const inst = DATA.instances[state.inst];
+  for(const k in scenes){ scenes[k].resize(); scenes[k].setInstance(inst); } }
+function renderBars(){
+  const s = DATA.summary, max = Math.max(s.naive.total, s.ortools.total, s.alphaevolve.total);
+  document.getElementById('bars').innerHTML = ['naive','ortools','alphaevolve'].map(k=>{ const d = s[k];
+    return `<div class="bar"><span style="color:${COLORS[k]}">${LABELS[k]}</span>
+      <div class="track"><div class="fill" style="width:${d.total/max*100}%;background:${COLORS[k]}"></div></div>
+      <span style="text-align:right">${fmt(d.total)}</span></div>`; }).join('');
+}
+function renderSpark(){
+  const ev = DATA.evolution, pts = [{n:'seed',v:ev.seedScore||0}].concat((ev.steps||[]).map(s=>({n:'#'+s.n, v:s.score})));
+  const W=520,H=120,pad=26, n=Math.max(1,pts.length), bw=(W-2*pad)/n*0.62, mx=Math.max(0.001,...pts.map(p=>p.v));
+  const bars = pts.map((p,i)=>{ const x=pad+(W-2*pad)*(i+0.5)/n - bw/2, h=(H-2*pad)*Math.max(0,p.v/mx), y=H-pad-h;
+    const c = i===0? '#64748b' : (p.v>=(ev.bestScore||1)-1e-9?'#22c55e':'#38bdf8');
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${c}"><title>${p.n}: ${p.v}</title></rect>`+
+      `<text x="${(x+bw/2).toFixed(1)}" y="${H-pad+13}" text-anchor="middle" font-size="10" fill="#94a3b8">${p.n}</text>`; }).join('');
+  document.getElementById('spark').innerHTML =
+    `<svg class="spark" viewBox="0 0 ${W} ${H}"><line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#334155"/>${bars}</svg>
+     <div class="muted" style="font-size:12px">grey = seed · green = best. Score = NN/(NN+dist); 0.5 = matches nearest-neighbour, higher = shorter.</div>`;
+}
+function renderCode(){ const el = document.getElementById('code');
+  el.textContent = (DATA.evolution.bestBlock || '(no evolved code found)'); if(window.hljs) hljs.highlightElement(el); }
+
+let last = performance.now();
+function tick(now){ const dt = (now-last)/1000; last = now;
+  if(state.playing){ state.p = Math.min(1, state.p + dt*state.speed/DURATION);
+    if(state.p>=1){ state.playing=false; document.getElementById('play').textContent='▶ Replay'; } }
+  for(const k in scenes){ scenes[k].resize(); const dist = scenes[k].update(state.p);
+    const ro = document.getElementById('ro-'+k); if(ro) ro.textContent = Math.round(dist).toLocaleString(); }
+  requestAnimationFrame(tick);
+}
+function renderAll(){ renderMeta(); renderCards(); renderControls(); layoutScenes(); renderBars(); renderSpark(); renderCode();
+  state.p = 0; state.playing = true; document.getElementById('play').textContent='⏸ Pause'; }
+
+const drop = document.getElementById('drop'), fileIn = document.getElementById('file');
+drop.onclick = ()=> fileIn.click();
+fileIn.onchange = (e)=> e.target.files[0] && readFile(e.target.files[0]);
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hover');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hover');}));
+drop.addEventListener('drop', e=>{ const f=e.dataTransfer.files[0]; if(f) readFile(f); });
+function readFile(f){ const r=new FileReader(); r.onload=()=>{ try{ DATA=JSON.parse(r.result); state.inst=0; renderAll(); }
+  catch(err){ alert('Invalid viz_data.json: '+err); } }; r.readAsText(f); }
+
+renderAll(); requestAnimationFrame(tick);
+</script>
+
+<!-- ================= LIVE MAP SCRIPT (Google Maps) ================= -->
+<script>
+const M_LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve' };
+const M_ICONS  = { naive:'🐌', ortools:'🧭', alphaevolve:'🧬' };
+const M_PALETTE = ['#38bdf8','#f472b6','#22c55e','#f59e0b','#a78bfa','#fb7185','#2dd4bf','#facc15'];
+const SG = { lat:1.3521, lng:103.8198 };
+const STAR='M0,-11 L3.2,-3.4 11,-3.4 4.9,1.3 7.1,9 0,4.4 -7.1,9 -4.9,1.3 -11,-3.4 -3.2,-3.4 Z';
+let map, mode='stop', depot=null, stops=[], results=null, shown='alphaevolve', routeLines=[];
+
+function initMap(){
+  map = new google.maps.Map(document.getElementById('map'), {
+    center: SG, zoom: 12, mapTypeControl:false, streetViewControl:false, styles: DARK_STYLE });
+  window.__map = map; window.__SG = SG;
+  map.addListener('click', e => addPoint(e.latLng.lat(), e.latLng.lng()));
+  document.getElementById('mDepot').onclick = ()=>setMode('depot');
+  document.getElementById('mStop').onclick  = ()=>setMode('stop');
+  document.getElementById('solve').onclick  = solve;
+  document.getElementById('clear').onclick  = clearAll;
+  document.getElementById('sample').onclick = loadSample;
+  document.getElementById('methodSel').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; shown=b.dataset.m;
+    document.querySelectorAll('#methodSel button').forEach(x=>x.classList.toggle('active',x===b));
+    renderResults(); drawRoutes(); };
+}
+window.initMap = initMap;
+
+function setMode(m){ mode=m; document.getElementById('mDepot').classList.toggle('active', m==='depot');
+  document.getElementById('mStop').classList.toggle('active', m==='stop'); }
+function invalidate(){ clearRoutes(); results=null; document.getElementById('results').style.display='none'; }
+
+function addPoint(lat,lng){
+  if(mode==='depot'){
+    if(depot) depot.marker.setMap(null);
+    const marker=new google.maps.Marker({position:{lat,lng},map,draggable:true,title:'Depot (drag to move)',
+      label:{text:'D',color:'#fff',fontWeight:'700',fontSize:'11px'},
+      icon:{path:STAR,scale:1.4,fillColor:'#ef4444',fillOpacity:1,strokeColor:'#fff',strokeWeight:1.5,anchor:new google.maps.Point(0,0)}});
+    depot={lat,lng,marker};
+    marker.addListener('dragend',e=>{ depot.lat=e.latLng.lat(); depot.lng=e.latLng.lng(); invalidate(); });
+    setMode('stop');
+  } else {
+    const demand=+document.getElementById('demand').value||1;
+    const marker=new google.maps.Marker({position:{lat,lng},map,draggable:true,title:'Click to remove · drag to move',
+      label:{text:String(demand),color:'#0b1020',fontWeight:'700',fontSize:'11px'},
+      icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:'#e2e8f0',fillOpacity:1,strokeColor:'#38bdf8',strokeWeight:2}});
+    const obj={lat,lng,demand,marker}; stops.push(obj);
+    marker.addListener('click',()=>removeStop(obj));
+    marker.addListener('dragend',e=>{ obj.lat=e.latLng.lat(); obj.lng=e.latLng.lng(); invalidate(); });
+  }
+  invalidate();
+}
+function removeStop(obj){ obj.marker.setMap(null); stops = stops.filter(s=>s!==obj); invalidate(); }
+function latLngForIndex(i){ return i===0 ? {lat:depot.lat,lng:depot.lng} : {lat:stops[i-1].lat,lng:stops[i-1].lng}; }
+function clearRoutes(){ routeLines.forEach(l=>l.setMap(null)); routeLines=[]; }
+function clearAll(){ clearRoutes(); if(depot){depot.marker.setMap(null);depot=null;}
+  stops.forEach(s=>s.marker.setMap(null)); stops=[]; results=null;
+  document.getElementById('results').style.display='none'; document.getElementById('err').textContent=''; }
+
+async function solve(){
+  document.getElementById('err').textContent='';
+  if(!depot){ document.getElementById('err').textContent='Place a depot first (📍).'; return; }
+  if(stops.length<2){ document.getElementById('err').textContent='Place at least 2 stops.'; return; }
+  const payload={ depot:{lat:depot.lat,lng:depot.lng},
+    points:stops.map(s=>({lat:s.lat,lng:s.lng,demand:s.demand})),
+    num_vehicles:+document.getElementById('veh').value, capacity:+document.getElementById('cap').value,
+    mode: document.getElementById('roads').checked ? 'driving' : 'straight' };
+  document.getElementById('solve').textContent='⏳ Solving…';
+  try{ const r=await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const j=await r.json(); if(!r.ok){ document.getElementById('err').textContent=j.error||'error'; return; }
+    results=j; renderResults(); drawRoutes();
+  }catch(e){ document.getElementById('err').textContent='Server error: '+e; }
+  finally{ document.getElementById('solve').textContent='▶ Solve'; }
+}
+function updateShowing(){ document.getElementById('showing').innerHTML =
+  `🗺 Showing on map: <span style="color:#c4b5fd">${M_ICONS[shown]} ${M_LABELS[shown]}</span>`; }
+function renderLegend(){
+  const el=document.getElementById('legend'); if(!results){ el.innerHTML=''; return; }
+  const res=results.methods[shown], Q=results.meta.Q, info=res.routes_info||[];
+  if(!res.feasible || !info.length){ el.innerHTML=`<div class="lg-title" style="color:#f59e0b">No feasible routes — try raising <b>capacity</b> or <b>vehicles</b>.</div>`; return; }
+  el.innerHTML=`<div class="lg-title">Vehicles on map (each colour = one truck):</div>`+info.map((v,i)=>
+    `<div class="veh"><span class="swatch" style="background:${M_PALETTE[i%M_PALETTE.length]}"></span>
+      <span>Vehicle ${i+1} — <b class="${v.load>=Q?'full':''}">load ${v.load}/${Q}</b> · ${v.stops} stops · ${v.distance_km} km</span></div>`).join('');
+}
+function renderResults(){
+  document.getElementById('results').style.display='block';
+  const m=results.methods, or=m.ortools.distance_km, hasDur = ['naive','ortools','alphaevolve'].some(k=>m[k].duration_min!=null);
+  const best = Math.min(...['naive','ortools','alphaevolve'].map(k=>m[k].distance_km||Infinity));
+  const rows=['naive','ortools','alphaevolve'].map(k=>{ const d=m[k];
+    const gap = (k==='ortools'||!d.distance_km||!or)?'—':((d.distance_km-or)/or*100>=0?'+':'')+((d.distance_km-or)/or*100).toFixed(1)+'%';
+    const col=(gap!=='—'&&parseFloat(gap)<=0)?'#22c55e':'#f87171';
+    const winner = d.distance_km===best ? 'font-weight:700' : '', hl = k===shown ? 'background:rgba(124,58,237,.15)' : '';
+    return `<tr style="${hl}"><td>${M_ICONS[k]} ${M_LABELS[k]}</td><td style="${winner}">${d.distance_km??'—'}</td>${hasDur?`<td>${d.duration_min??'—'}</td>`:''}
+      <td>${d.runtime_ms<10?d.runtime_ms:Math.round(d.runtime_ms)}</td><td>${d.vehicles}</td><td style="color:${col}">${gap}</td></tr>`; }).join('');
+  document.getElementById('tbl').innerHTML = `<tr><th>algorithm</th><th>km</th>${hasDur?'<th>min</th>':''}<th>ms</th><th>veh</th><th>gap</th></tr>${rows}`;
+  document.getElementById('metaline').textContent = `model ${results.meta.model} · ${results.meta.N} stops · K=${results.meta.K} Q=${results.meta.Q} · `+
+    (results.mode==='driving'?'real road distances':'straight-line distances');
+  document.getElementById('warn').textContent = results.warning || ''; updateShowing(); renderLegend();
+}
+function drawRoutes(){
+  clearRoutes(); if(!results) return; const res=results.methods[shown]; if(!res) return;
+  const paths = res.paths && res.paths.length ? res.paths.map(p=>p.map(c=>({lat:c[0],lng:c[1]})))
+    : (res.routes||[]).filter(r=>r.length).map(r=>[latLngForIndex(0),...r.map(latLngForIndex),latLngForIndex(0)]);
+  paths.forEach((path,ri)=> routeLines.push(new google.maps.Polyline({path,map,strokeColor:M_PALETTE[ri%M_PALETTE.length],strokeWeight:4,strokeOpacity:0.85})));
+}
+function loadSample(){
+  clearAll(); addPoint(1.3521,103.8198);
+  const s=[[1.3644,103.9915,3],[1.3329,103.7436,2],[1.3040,103.8318,4],[1.4382,103.7890,2],
+           [1.3496,103.9568,3],[1.3294,103.8021,1],[1.2494,103.8303,2],[1.4041,103.9025,3],
+           [1.2966,103.7764,2],[1.3733,103.8492,1]];
+  s.forEach(([lat,lng,d])=>{ document.getElementById('demand').value=d; addPoint(lat,lng); });
+  document.getElementById('demand').value=2; map.setZoom(11);
+}
+const DARK_STYLE=[
+ {elementType:'geometry',stylers:[{color:'#1d2c4d'}]},
+ {elementType:'labels.text.fill',stylers:[{color:'#8ec3b9'}]},
+ {elementType:'labels.text.stroke',stylers:[{color:'#1a3646'}]},
+ {featureType:'road',elementType:'geometry',stylers:[{color:'#304a7d'}]},
+ {featureType:'road',elementType:'labels.text.fill',stylers:[{color:'#98a5be'}]},
+ {featureType:'water',elementType:'geometry',stylers:[{color:'#0e1626'}]},
+ {featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit',stylers:[{visibility:'off'}]}
+];
+</script>
+
+<!-- ================= TAB SWITCHING ================= -->
+<script>
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  const t=b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('active', s.id==='tab-'+t));
+  if(t==='map' && window.__map){ setTimeout(()=>{ google.maps.event.trigger(window.__map,'resize'); window.__map.setCenter(window.__SG); }, 40); }
+}));
+</script>
+<script async src="https://maps.googleapis.com/maps/api/js?key=__GMAPS_KEY__&callback=initMap&loading=async"></script>
+</body></html>

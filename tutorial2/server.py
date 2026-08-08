@@ -1,8 +1,8 @@
 """Local server for the real-world Singapore map view.
 
-Serves map.html (a Google Maps page where you drop a depot + delivery stops) and a
-/solve API that runs all three CVRP methods (naive / OR-Tools / AlphaEvolve-evolved)
-on the dropped locations and returns their routes.
+Serves app.html — the combined RouteLab UI (📊 Dashboard + 🇸🇬 Live Map tabs) — with the
+Google Maps key and dashboard data injected, plus a /solve API that runs all three CVRP
+methods (naive / OR-Tools / AlphaEvolve-evolved) on user-dropped locations.
 
 Routing modes (per request):
   - "driving"  : uses the Google **Routes API** — real road distances (Compute Route
@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import cvrp
 import baseline_ortools
 import initial_program
+import vizdata
 from winner import load_winner
 
 HERE = os.path.dirname(__file__)
@@ -49,6 +50,15 @@ with open(os.path.join(HERE, "..", ".env")) as f:
             ENV[k] = v
 GMAPS_KEY = ENV.get("GOOGLE_MAP_API", "")
 AE_SOLVE, AE_LABEL, AE_META = load_winner()
+
+_VIZ = None  # cached dashboard data (built once from the current winner + instances)
+
+
+def viz():
+    global _VIZ
+    if _VIZ is None:
+        _VIZ = vizdata.build_data()
+    return _VIZ
 
 
 def project(lat, lng):
@@ -248,8 +258,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path in ("/", "/map.html"):
-            html = open(os.path.join(HERE, "map.html")).read().replace("__GMAPS_KEY__", GMAPS_KEY)
+        if self.path in ("/", "/app.html"):
+            html = open(os.path.join(HERE, "app.html")).read()
+            html = html.replace("__GMAPS_KEY__", GMAPS_KEY)
+            html = html.replace("__DATA__", json.dumps(viz()).replace("</", "<\\/"))
             return self._send(200, html, "text/html; charset=utf-8")
         if self.path == "/health":
             return self._send(200, json.dumps({"ok": True, "winner": AE_LABEL}))
@@ -282,9 +294,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     if not GMAPS_KEY:
-        print("WARNING: GOOGLE_MAP_API not set in .env — map + Routes API won't work.")
+        print("WARNING: GOOGLE_MAP_API not set in .env — the Live Map tab won't load.")
     print(f"Evolved heuristic in use: {AE_LABEL}")
-    print(f"Serving Singapore CVRP map at  http://127.0.0.1:{PORT}")
+    print("Building dashboard comparison data (runs OR-Tools on all instances)…")
+    viz()  # warm the cache so the first page load is instant
+    print(f"Serving RouteLab at  http://127.0.0.1:{PORT}   (Dashboard + Live Map tabs)")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
 
 
