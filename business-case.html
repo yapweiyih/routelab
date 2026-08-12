@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Optimization Foundry — Business Case</title>
+
+<!-- ===========================================================
+     FONTS — Bricolage Grotesque (display), Newsreader (serif
+     lede/pull quotes), IBM Plex Mono (all chrome + numerals).
+     =========================================================== -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================================
+   1. THEME TOKENS  —  "Route Ledger"
+   Warm bone graph paper, ink black, one savings-orange accent.
+   Change these six values to re-skin the entire deck.
+   =========================================================== */
+:root{
+  --stage-bg:#14161A;          /* letterbox surround */
+  --bone:#F2EFE7;              /* paper */
+  --bone-deep:#E9E5D9;         /* raised panel */
+  --bone-line:rgba(20,22,26,.20);
+  --ink:#14161A;               /* type */
+  --ink-soft:#5A5B55;          /* labels, secondary */
+  --ink-mid:#33352F;           /* serif body */
+  --hot:#E2431F;               /* the one accent */
+  --hot-soft:rgba(226,67,31,.10);
+  --slide-bg:#F2EFE7;
+
+  --f-display:'Bricolage Grotesque',sans-serif;
+  --f-serif:'Newsreader',Georgia,serif;
+  --f-mono:'IBM Plex Mono',monospace;
+
+  --e:cubic-bezier(.16,1,.3,1);
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+/* ===========================================================
+   2. MANDATORY FIXED-STAGE BASE  (viewport-base.css, verbatim)
+   Slides are authored at 1920x1080 and the whole stage is
+   scaled by one transform. Never reflow slide content.
+   =========================================================== */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000);}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000);}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg,#fff);}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff);}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1;}
+img,video,canvas,svg{max-width:100%;max-height:100%;}
+.deck-controls{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000;}
+@media print{
+  html,body{width:1920px;height:auto;overflow:visible;background:#fff;}
+  .deck-viewport{position:static;overflow:visible;background:#fff;}
+  .deck-stage{position:static;width:auto;height:auto;transform:none!important;background:none;}
+  .slide{position:relative;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:1920px;height:1080px;break-after:page;page-break-after:always;}
+  .slide:last-child{break-after:auto;page-break-after:auto;}
+  .deck-controls{display:none!important;}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2s!important;}
+}
+
+/* ===========================================================
+   3. PAPER SUBSTRATE
+   Two-tier graph grid (24px minor / 120px major) plus a warm
+   vignette so the bone reads as lit paper, not flat fill.
+   =========================================================== */
+.slide{background:var(--bone);color:var(--ink);}
+.slide::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(to right,rgba(20,22,26,.055) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(20,22,26,.055) 1px,transparent 1px),
+    linear-gradient(to right,rgba(20,22,26,.10) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(20,22,26,.10) 1px,transparent 1px);
+  background-size:24px 24px,24px 24px,120px 120px,120px 120px;}
+.slide::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(90% 70% at 72% 16%,rgba(226,67,31,.07),transparent 62%),
+    radial-gradient(70% 60% at 6% 96%,rgba(20,22,26,.07),transparent 60%);}
+
+/* Dark inversion, used for the two statement slides */
+.slide.dark{background:var(--ink);color:var(--bone);}
+.slide.dark::before{background-image:
+    linear-gradient(to right,rgba(242,239,231,.05) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(242,239,231,.05) 1px,transparent 1px),
+    linear-gradient(to right,rgba(242,239,231,.09) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(242,239,231,.09) 1px,transparent 1px);}
+.slide.dark::after{background:
+    radial-gradient(80% 70% at 78% 20%,rgba(226,67,31,.20),transparent 60%),
+    radial-gradient(70% 60% at 10% 92%,rgba(226,67,31,.08),transparent 62%);}
+
+/* ===========================================================
+   4. FRAME + CHROME RAIL
+   Every slide is a flex column: fixed chrome rail on top,
+   flexible body underneath. Body height = 832px at 1920x1080.
+   =========================================================== */
+.frame{position:absolute;inset:76px 110px;z-index:3;display:flex;flex-direction:column;}
+
+.chrome{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--f-mono);font-size:17px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--ink-soft);padding-bottom:18px;border-bottom:2px solid var(--ink);}
+.chrome .mark{color:var(--ink);font-weight:600;}
+.chrome .mark b{color:var(--hot);font-weight:600;}
+.chrome .right{display:flex;gap:36px;align-items:center;}
+.chrome .num{color:var(--ink);}
+.dark .chrome{color:rgba(242,239,231,.55);border-bottom-color:rgba(242,239,231,.4);}
+.dark .chrome .mark,.dark .chrome .num{color:var(--bone);}
+
+.body{flex:1 1 auto;min-height:0;padding-top:50px;display:flex;flex-direction:column;}
+
+/* ===========================================================
+   5. TYPE SCALE
+   =========================================================== */
+.tag{align-self:flex-start;background:var(--hot);color:var(--bone);
+  padding:9px 20px 10px;font-family:var(--f-mono);font-size:17px;font-weight:500;
+  letter-spacing:.22em;text-transform:uppercase;}
+.tag.ghost{background:transparent;color:var(--hot);border:2px solid var(--hot);padding:7px 18px 8px;}
+
+h1{font-family:var(--f-display);font-weight:800;font-size:100px;line-height:.94;
+  letter-spacing:-.045em;color:var(--ink);}
+h1 em{font-style:normal;color:var(--hot);}
+h1 .l{display:block;}
+h1 .l>span{display:block;white-space:nowrap;}
+
+h2{font-family:var(--f-display);font-weight:800;font-size:74px;line-height:1.0;
+  letter-spacing:-.038em;color:var(--ink);}
+h2 em{font-style:normal;color:var(--hot);}
+.dark h2{color:var(--bone);}
+h2.sm{font-size:62px;}
+
+.lede{font-family:var(--f-serif);font-weight:300;font-size:31px;line-height:1.52;color:var(--ink-mid);max-width:1260px;}
+.lede b{font-family:var(--f-display);font-weight:700;font-size:28px;color:var(--ink);}
+.dark .lede{color:rgba(242,239,231,.82);}
+.dark .lede b{color:var(--bone);}
+
+.mono-note{font-family:var(--f-mono);font-size:18px;letter-spacing:.06em;color:var(--ink-soft);line-height:1.6;}
+.dark .mono-note{color:rgba(242,239,231,.55);}
+
+.rule{height:2px;background:var(--ink);}
+.hair{height:1px;background:var(--bone-line);}
+
+/* ===========================================================
+   6. REVEAL SYSTEM
+   Each element carries --d (stagger index). Transitions fire
+   when the slide gains .visible.
+   =========================================================== */
+.reveal{opacity:0;transform:translateY(26px);
+  transition:opacity .6s var(--e),transform .6s var(--e);
+  transition-delay:calc(var(--d,0) * 85ms + 60ms);}
+.slide.visible .reveal{opacity:1;transform:translateY(0);}
+.reveal-w{clip-path:inset(0 100% 0 0);
+  transition:clip-path .8s var(--e);transition-delay:calc(var(--d,0) * 85ms + 60ms);}
+.slide.visible .reveal-w{clip-path:inset(0 0 0 0);}
+
+/* ===========================================================
+   7. TITLE SLIDE + ITS ROUTE FIGURE
+   The signature device: a faint dashed "naive seed" tour with
+   the evolved tour drawing itself over the top.
+   =========================================================== */
+.route{position:absolute;top:0;right:0;width:1000px;height:1080px;z-index:1;}
+.route path.ghost{fill:none;stroke:#14161A;stroke-opacity:.16;stroke-width:2;stroke-dasharray:7 9;}
+.route path.live{fill:none;stroke:var(--hot);stroke-width:4.5;stroke-linejoin:round;stroke-linecap:round;
+  stroke-dasharray:4200;stroke-dashoffset:4200;}
+.slide.visible .route path.live{animation:draw 2.6s cubic-bezier(.5,0,.2,1) both .5s;}
+@keyframes draw{to{stroke-dashoffset:0}}
+.route circle.stop{fill:var(--bone);stroke:#14161A;stroke-width:3;}
+.route circle.depot{fill:var(--hot);stroke:none;}
+.route .pop{opacity:0;}
+.slide.visible .route .pop{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both;}
+@keyframes pop{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
+
+/* Bottom fade keeps the figure from fighting the ledger strip */
+.fade-b{position:absolute;left:0;right:0;bottom:0;height:290px;z-index:2;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(242,239,231,0) 0%,rgba(242,239,231,.86) 55%,rgba(242,239,231,1) 100%);}
+
+.title-lede{font-family:var(--f-serif);font-weight:300;font-size:30px;line-height:1.52;
+  color:var(--ink-mid);width:740px;}
+.title-lede b{font-family:var(--f-display);font-weight:700;font-size:27px;color:var(--ink);}
+
+/* ===========================================================
+   8. LEDGER STRIP  —  four figures across the foot of a slide
+   =========================================================== */
+.ledger{margin-top:auto;border-top:2px solid var(--ink);display:grid;grid-template-columns:repeat(4,1fr);}
+.ledger>div{padding:22px 30px 0 0;position:relative;}
+.ledger>div+div{padding-left:34px;}
+.ledger>div+div::before{content:"";position:absolute;left:0;top:22px;bottom:4px;width:1px;background:var(--bone-line);}
+.ledger .k{font-family:var(--f-mono);font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-soft);}
+.ledger .v{margin-top:9px;font-family:var(--f-display);font-weight:700;font-size:50px;line-height:1;
+  letter-spacing:-.035em;color:var(--ink);}
+.ledger .v.hot{color:var(--hot);}
+.dark .ledger{border-top-color:rgba(242,239,231,.4);}
+.dark .ledger .k{color:rgba(242,239,231,.55);}
+.dark .ledger .v{color:var(--bone);}
+.dark .ledger>div+div::before{background:rgba(242,239,231,.22);}
+
+/* ===========================================================
+   9. CARD GRID
+   =========================================================== */
+.cards{display:grid;gap:26px;}
+.cards.c2{grid-template-columns:repeat(2,1fr);}
+.cards.c3{grid-template-columns:repeat(3,1fr);}
+.cards.c4{grid-template-columns:repeat(4,1fr);}
+.card{background:var(--bone-deep);border:1px solid var(--bone-line);border-top:4px solid var(--ink);
+  padding:26px 26px 28px;display:flex;flex-direction:column;}
+.card.hot{border-top-color:var(--hot);}
+.card .n{font-family:var(--f-mono);font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:var(--hot);}
+.card h3{font-family:var(--f-display);font-weight:700;font-size:29px;line-height:1.1;letter-spacing:-.02em;
+  margin-top:12px;color:var(--ink);}
+.card p{font-family:var(--f-display);font-weight:400;font-size:21px;line-height:1.42;color:var(--ink-soft);margin-top:12px;}
+.card .fig{margin-top:auto;padding-top:16px;font-family:var(--f-mono);font-size:20px;font-weight:500;color:var(--ink);}
+.card .fig b{color:var(--hot);font-weight:600;}
+
+/* ===========================================================
+   10. BAR CHART  (CSS only)
+   =========================================================== */
+.bars{display:flex;align-items:flex-end;gap:56px;}
+.bar-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;}
+.bar{position:relative;flex:0 0 auto;width:100%;background:var(--bone-deep);
+  border:1px solid var(--bone-line);border-bottom:none;
+  transform-origin:bottom;transform:scaleY(0);transition:transform .9s var(--e);}
+.bar .v{position:absolute;left:0;top:-62px;font-family:var(--f-display);font-weight:700;
+  font-size:46px;letter-spacing:-.03em;color:var(--ink);white-space:nowrap;}
+.bar.b3 .v{color:var(--hot);}
+.bar .delta{position:absolute;right:0;top:-58px;font-family:var(--f-mono);font-size:19px;color:var(--hot);}
+.slide.visible .bar{transform:scaleY(1);}
+.bar.b1{transition-delay:.25s;}
+.bar.b2{transition-delay:.4s;}
+.bar.b3{transition-delay:.55s;background:var(--hot);border-color:var(--hot);}
+.bar-lab{border-top:2px solid var(--ink);padding-top:14px;font-family:var(--f-mono);font-size:17px;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);}
+.bar-lab b{display:block;color:var(--ink);font-weight:600;}
+
+/* ===========================================================
+   11. NUMBERED / TABULAR LISTS
+   =========================================================== */
+.rows{display:flex;flex-direction:column;}
+.rows.tight .row{padding:17px 0;}
+.rows.tight .row .side{font-size:17px;}
+.rows.tight .row .main strong{font-size:27px;}
+.rows.figs .row .idx{flex:0 0 150px;font-family:var(--f-display);font-weight:700;
+  font-size:34px;letter-spacing:-.03em;padding-top:0;}
+.row{display:flex;gap:30px;align-items:flex-start;padding:22px 0;border-bottom:1px solid var(--bone-line);}
+.row:first-child{border-top:1px solid var(--bone-line);}
+.row .idx{flex:0 0 62px;font-family:var(--f-mono);font-size:19px;font-weight:600;color:var(--hot);padding-top:6px;}
+.row .main{flex:1;}
+.row .main strong{display:block;font-family:var(--f-display);font-weight:700;font-size:29px;
+  line-height:1.16;letter-spacing:-.02em;color:var(--ink);}
+.row .main span{display:block;margin-top:8px;font-family:var(--f-display);font-weight:400;
+  font-size:21px;line-height:1.4;color:var(--ink-soft);}
+.row .side{flex:0 0 340px;font-family:var(--f-mono);font-size:18px;line-height:1.45;color:var(--ink-soft);padding-top:6px;}
+.row .side b{color:var(--ink);font-weight:500;}
+.row .sev{flex:0 0 118px;padding-top:6px;font-family:var(--f-mono);font-size:15px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--hot);}
+
+/* ===========================================================
+   12. CHAIN / FLOW
+   =========================================================== */
+.chain{display:flex;align-items:stretch;gap:0;}
+.chain .step{flex:1;background:var(--bone-deep);border:1px solid var(--bone-line);border-top:4px solid var(--ink);
+  padding:22px 22px 24px;position:relative;}
+.chain .step:not(:last-child){margin-right:34px;}
+.chain .step:not(:last-child)::after{content:"";position:absolute;right:-24px;top:50%;
+  width:14px;height:14px;border-top:3px solid var(--hot);border-right:3px solid var(--hot);
+  transform:translateY(-50%) rotate(45deg);}
+.chain .step .k{font-family:var(--f-mono);font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:var(--hot);}
+.chain .step .t{margin-top:10px;font-family:var(--f-display);font-weight:700;font-size:25px;line-height:1.12;letter-spacing:-.02em;}
+.chain .step .s{margin-top:9px;font-family:var(--f-mono);font-size:17px;line-height:1.42;color:var(--ink-soft);}
+.chain .step.last{border-top-color:var(--hot);background:var(--hot);}
+.chain .step.last .k{color:rgba(242,239,231,.75);}
+.chain .step.last .t,.chain .step.last .s{color:var(--bone);}
+
+/* ===========================================================
+   13. FORMULA BLOCK
+   =========================================================== */
+.formula{background:var(--bone-deep);border:1px solid var(--bone-line);border-left:6px solid var(--hot);
+  padding:34px 40px;font-family:var(--f-mono);font-size:29px;line-height:2.0;color:var(--ink);}
+.formula .op{color:var(--hot);}
+.formula .note{color:var(--ink-soft);font-size:20px;}
+.formula .hl{background:var(--hot-soft);padding:2px 8px;}
+
+/* ===========================================================
+   14. LADDER
+   =========================================================== */
+.ladder{display:flex;flex-direction:column;gap:10px;}
+.rung{display:flex;align-items:center;gap:26px;padding:15px 22px;border:1px solid var(--bone-line);background:var(--bone-deep);}
+.rung .lv{flex:0 0 62px;font-family:var(--f-mono);font-size:22px;font-weight:600;color:var(--ink-soft);}
+.rung .txt{flex:1;font-family:var(--f-display);font-weight:500;font-size:25px;color:var(--ink);}
+.rung .here{font-family:var(--f-mono);font-size:16px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--hot);white-space:nowrap;}
+.rung.on{background:var(--hot);border-color:var(--hot);}
+.rung.on .lv,.rung.on .txt{color:var(--bone);}
+.rung.on .here{color:var(--bone);}
+.rung.goal{background:transparent;border:2px dashed var(--hot);}
+.rung.goal .lv,.rung.goal .txt{color:var(--ink);}
+
+/* ===========================================================
+   15. PHASES
+   =========================================================== */
+.phases{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;}
+.phase{background:var(--bone-deep);border:1px solid var(--bone-line);border-top:4px solid var(--ink);
+  padding:24px 24px 26px;display:flex;flex-direction:column;}
+.phase .p{font-family:var(--f-mono);font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--hot);}
+.phase h3{margin-top:11px;font-family:var(--f-display);font-weight:700;font-size:30px;letter-spacing:-.02em;color:var(--ink);}
+.phase .cost{margin-top:7px;font-family:var(--f-mono);font-size:17px;color:var(--ink-soft);}
+.phase p{margin-top:14px;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.4;color:var(--ink-soft);}
+.phase .kill{margin-top:auto;padding-top:16px;border-top:1px solid var(--bone-line);
+  font-family:var(--f-mono);font-size:17px;line-height:1.42;color:var(--ink);}
+.phase .kill b{color:var(--hot);font-weight:600;display:block;letter-spacing:.14em;text-transform:uppercase;
+  font-size:14px;margin-bottom:6px;}
+
+/* ===========================================================
+   16. RESIDENCY DIAGRAM
+   =========================================================== */
+.residency{display:flex;align-items:center;gap:0;}
+.res-box{flex:1;border:2px solid var(--ink);background:var(--bone-deep);padding:30px 30px 32px;min-height:250px;
+  display:flex;flex-direction:column;}
+.res-box.customer{border-color:var(--hot);background:var(--hot-soft);flex:1.35;}
+.res-box .k{font-family:var(--f-mono);font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-soft);}
+.res-box.customer .k{color:var(--hot);}
+.res-box h3{margin-top:12px;font-family:var(--f-display);font-weight:700;font-size:31px;letter-spacing:-.02em;}
+.res-box p{margin-top:12px;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.42;color:var(--ink-soft);}
+.res-box code{font-family:var(--f-mono);font-size:19px;color:var(--ink);background:rgba(20,22,26,.06);padding:2px 7px;}
+.res-arrow{flex:0 0 230px;text-align:center;padding:0 12px;}
+.res-arrow .lab{font-family:var(--f-mono);font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:var(--hot);}
+.res-arrow .line{margin-top:12px;height:3px;background:var(--hot);position:relative;}
+.res-arrow .line::after{content:"";position:absolute;right:0;top:50%;width:12px;height:12px;
+  border-top:3px solid var(--hot);border-right:3px solid var(--hot);transform:translateY(-50%) rotate(45deg);}
+.res-arrow .sub{margin-top:12px;font-family:var(--f-mono);font-size:16px;color:var(--ink-soft);}
+/* return channel: score travels back right-to-left underneath the two boxes */
+.res-return{margin-top:0;height:96px;position:relative;}
+.res-return .track{position:absolute;left:120px;right:120px;top:48px;height:3px;background:var(--hot);}
+.res-return .track::before,.res-return .track::after{content:"";position:absolute;top:calc(-1 * 48px);
+  width:3px;height:48px;background:var(--hot);}
+.res-return .track::before{left:0;}
+.res-return .track::after{right:0;}
+.res-return .head{position:absolute;left:120px;top:48px;width:13px;height:13px;
+  border-top:3px solid var(--hot);border-left:3px solid var(--hot);
+  transform:translate(0,-8px) rotate(-45deg);}
+.res-return .cap{position:absolute;left:50%;top:26px;transform:translateX(-50%);
+  background:var(--bone);padding:0 22px;font-family:var(--f-mono);font-size:17px;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--hot);}
+.res-return .cap i{font-style:normal;color:var(--ink-soft);letter-spacing:.06em;text-transform:none;}
+
+/* ===========================================================
+   17. PULL QUOTE (dark statement slides)
+   =========================================================== */
+.pull{font-family:var(--f-serif);font-weight:300;font-size:76px;line-height:1.18;letter-spacing:-.02em;
+  color:var(--bone);max-width:1500px;}
+.pull em{font-style:italic;color:var(--hot);}
+.pull-attr{margin-top:38px;font-family:var(--f-mono);font-size:19px;letter-spacing:.16em;
+  text-transform:uppercase;color:rgba(242,239,231,.55);}
+
+.fill{margin-top:auto!important;margin-bottom:auto!important;}
+.fill-t{margin-top:auto!important;}
+.fill-b{margin-bottom:auto!important;}
+
+/* ===========================================================
+   18. MISC HELPERS
+   =========================================================== */
+.mt-14{margin-top:14px;}.mt-20{margin-top:20px;}.mt-26{margin-top:26px;}
+.mt-32{margin-top:32px;}.mt-40{margin-top:40px;}.mt-48{margin-top:48px;}
+.push{margin-top:auto;}
+.two{display:grid;grid-template-columns:1.15fr 1fr;gap:70px;align-items:start;}
+.footnote{font-family:var(--f-mono);font-size:18px;line-height:1.5;color:var(--ink-soft);
+  border-left:3px solid var(--hot);padding-left:20px;}
+.dark .footnote{color:rgba(242,239,231,.62);}
+
+/* ===========================================================
+   19. DECK CHROME OUTSIDE THE STAGE
+   =========================================================== */
+.deck-controls{left:auto;right:20px;bottom:16px;transform:none;opacity:.35;
+  transition:opacity .25s ease;display:flex;align-items:center;gap:16px;
+  font-family:var(--f-mono);font-size:13px;letter-spacing:.18em;color:rgba(242,239,231,.5);
+  background:rgba(20,22,26,.7);padding:8px 16px;border:1px solid rgba(242,239,231,.16);}
+.deck-controls:hover{opacity:1;}
+.deck-controls button{background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:2px 6px;}
+.deck-controls button:hover{color:var(--hot);}
+.progress{position:fixed;left:0;bottom:0;height:3px;background:var(--hot);z-index:1001;width:0;
+  transition:width .35s var(--e);}
+
+/* Inline text editing affordance */
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer;}
+.edit-toggle{position:fixed;top:16px;left:16px;z-index:10001;opacity:0;pointer-events:none;
+  transition:opacity .3s ease;background:var(--ink);color:var(--bone);border:1px solid rgba(242,239,231,.3);
+  font-size:18px;line-height:1;padding:10px 12px;cursor:pointer;}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto;}
+.edit-toggle.active{background:var(--hot);}
+body.editing [contenteditable="true"]{outline:1px dashed rgba(226,67,31,.7);outline-offset:3px;}
+body.editing .deck-stage{cursor:text;}
+</style>
+</head>
+<body>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- =========================================================
+     SLIDE 1 — TITLE
+     ========================================================= -->
+<section class="slide title active">
+  <svg class="route" viewBox="0 0 1000 1080" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <path class="ghost" d="M520 540 L300 250 L760 190 L880 470 L640 330 L410 640 L820 760 L560 900 L250 820 L520 540"/>
+    <path class="live"  d="M520 540 L410 640 L250 820 L560 900 L820 760 L520 540 L640 330 L300 250 L760 190 L880 470 L520 540"/>
+    <g>
+      <circle class="stop pop" cx="300" cy="250" r="11" style="animation-delay:1.5s"/>
+      <circle class="stop pop" cx="760" cy="190" r="11" style="animation-delay:1.6s"/>
+      <circle class="stop pop" cx="880" cy="470" r="11" style="animation-delay:1.7s"/>
+      <circle class="stop pop" cx="640" cy="330" r="11" style="animation-delay:1.8s"/>
+      <circle class="stop pop" cx="410" cy="640" r="11" style="animation-delay:1.9s"/>
+      <circle class="stop pop" cx="820" cy="760" r="11" style="animation-delay:2.0s"/>
+      <circle class="stop pop" cx="560" cy="900" r="11" style="animation-delay:2.1s"/>
+      <circle class="stop pop" cx="250" cy="820" r="11" style="animation-delay:2.2s"/>
+      <circle class="depot pop" cx="520" cy="540" r="17" style="animation-delay:.55s"/>
+    </g>
+  </svg>
+  <div class="fade-b"></div>
+
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Business Case</span><span class="num">August 2026</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">AlphaEvolve · Gemini Enterprise</span>
+      <h1 class="mt-32">
+        <span class="l reveal" style="--d:1"><span>Write down</span></span>
+        <span class="l reveal" style="--d:2"><span>what <em>good</em> means.</span></span>
+        <span class="l reveal" style="--d:3"><span>Get the algorithm.</span></span>
+      </h1>
+      <p class="title-lede mt-40 reveal" style="--d:5">Combinatorial optimization for retail and manufacturing,
+        where the objective is idiosyncratic and keeps changing. <b>The product is the evaluator,
+        not the algorithm.</b></p>
+
+      <div class="ledger reveal" style="--d:7">
+        <div><div class="k">Evolved total</div><div class="v hot">2707.1</div></div>
+        <div><div class="k">OR-Tools</div><div class="v">2710.4</div></div>
+        <div><div class="k">Seed → champion</div><div class="v">4.5 min</div></div>
+        <div><div class="k">Tokens spent</div><div class="v">97,479</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 2 — THE ASK
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>The ask</span><span class="num">02 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">The ask</span>
+      <h2 class="mt-26 reveal" style="--d:1">Two engineers. One quarter.<br>Three design partners.</h2>
+
+      <div class="cards c3 fill">
+        <div class="card hot reveal" style="--d:3">
+          <div class="n">Team</div>
+          <h3>2 engineers × 1 quarter</h3>
+          <p>Existing headcount, re-pointed. No new hires, no procurement.</p>
+        </div>
+        <div class="card hot reveal" style="--d:4">
+          <div class="n">Partners</div>
+          <h3>3 design partners</h3>
+          <p>One retail, one manufacturing, one either. Their data stays in their environment.</p>
+        </div>
+        <div class="card hot reveal" style="--d:5">
+          <div class="n">Success</div>
+          <h3>2 verified backtests</h3>
+          <p>≥3% improvement on a P&amp;L-linked metric, signed off by the customer's own finance or ops owner.</p>
+        </div>
+      </div>
+
+      <div class="footnote reveal" style="--d:7">Kill criteria are published up front — three of them, one per phase.
+        If we hit any of them, we stop and say so.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 3 — THE RESULT
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Evidence</span><span class="num">03 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Reproducible from this repo</span>
+      <h2 class="sm mt-26 reveal" style="--d:1">A five-line seed became a competitive routing
+        heuristic in four and a half minutes.</h2>
+
+      <div class="bars fill">
+        <div class="bar-col">
+          <div class="bar b1" style="height:340px"><span class="v">5264.4</span></div>
+          <div class="bar-lab"><b>Naive first-fit seed</b>the heuristic in the spreadsheet</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar b2" style="height:175px"><span class="v">2710.4</span></div>
+          <div class="bar-lab"><b>OR-Tools</b>Google's routing solver, 2s/instance</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar b3" style="height:175px"><span class="v">2707.1</span><span class="delta">−0.12%</span></div>
+          <div class="bar-lab"><b>AlphaEvolve-evolved</b>wins 2, ties 2, loses 1</div>
+        </div>
+      </div>
+
+      <div class="footnote reveal" style="--d:7">Total distance over five CVRP instances (N = 10–25).
+        Six candidate programs, 97,479 tokens. Subset-sum, separately: seed 0.2767 → 0.9767, exact DP on the first candidate.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 4 — WHAT IT DISCOVERED
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>The champion</span><span class="num">04 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">What it actually discovered</span>
+      <h2 class="sm mt-26 reveal" style="--d:1">Clarke-Wright savings, multi-start over seven values of λ,
+        then 2-opt, relocate, 2-opt*, swap.</h2>
+
+      <p class="lede mt-40 reveal" style="--d:3">That is a textbook-quality metaheuristic — roughly what a
+        good OR engineer produces in two to four weeks. No human wrote it. It cost four and a half minutes.</p>
+
+      <div class="cards c2 fill">
+        <div class="card reveal" style="--d:5">
+          <div class="n">What this is</div>
+          <h3>Labor compression</h3>
+          <p>Weeks of skilled optimization engineering, collapsed into minutes and repeatable on demand.</p>
+        </div>
+        <div class="card hot reveal" style="--d:6">
+          <div class="n">What this is not</div>
+          <h3>New mathematics</h3>
+          <p>Clarke-Wright is from 1964. Sell the compression. The novelty claim will not survive scrutiny.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 5 — CAVEATS
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Caveats</span><span class="num">05 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Say these before anyone else finds them</span>
+      <h2 class="mt-26 reveal" style="--d:1">Four things wrong with the evidence.</h2>
+
+      <div class="rows fill">
+        <div class="row reveal" style="--d:3">
+          <div class="idx">01</div>
+          <div class="main"><strong>OR-Tools ran on a fixed 2s/instance budget</strong>
+            <span>Not its time-to-converge. On instances this small it converges far faster.</span></div>
+          <div class="side">Defensible claim: <b>near-solver quality at sub-solver latency</b> — not "678× faster."</div>
+        </div>
+        <div class="row reveal" style="--d:4">
+          <div class="idx">02</div>
+          <div class="main"><strong>The instances are tiny</strong>
+            <span>N = 10–25. Real grocery last-mile is N = 200–2000, and the heuristic is O(n²)–O(n³).</span></div>
+          <div class="side">Scale is <b>unproven</b>. Phase 0 tests it at N = 500.</div>
+        </div>
+        <div class="row reveal" style="--d:5">
+          <div class="idx">03</div>
+          <div class="main"><strong>No held-out test set</strong>
+            <span>The same five instances drive both evolution and scoring — textbook overfitting exposure.</span></div>
+          <div class="side">Item <b>#1</b> on the roadmap.</div>
+        </div>
+        <div class="row reveal" style="--d:6">
+          <div class="idx">04</div>
+          <div class="main"><strong>Six candidates is a demo budget, not a search</strong>
+            <span>Production runs are 10²–10⁴ candidates. We have not yet seen what the method can actually do.</span></div>
+          <div class="side">Upside is <b>untested in both directions</b>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 6 — THE REFRAME (dark statement)
+     ========================================================= -->
+<section class="slide dark">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>The reframe</span><span class="num">06 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag ghost reveal" style="--d:0">The reframe</span>
+      <p class="pull fill-t reveal" style="--d:2">Nobody pays to re-solve a<br><em>textbook problem.</em></p>
+      <p class="lede mt-40 fill-b reveal" style="--d:4;max-width:1240px">OR-Tools is free, mature, and better
+        on classic CVRP. "AI beats OR-Tools" is the wrong pitch and it will get shot down in the first
+        five minutes. <b>The money is where the objective function is idiosyncratic and keeps changing.</b></p>
+      <div class="footnote reveal" style="--d:6">Tier 3 — deprioritize classic last-mile CVRP. Ironically,
+        the demo's own problem. Use it as the demo, never as the product.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 7 — WHY THERE IS A BUSINESS
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>The wedge</span><span class="num">07 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Why there is a business here</span>
+      <h2 class="sm mt-26 reveal" style="--d:1">Every large retailer runs optimization problems that are
+        unique to them — and therefore has no solver.</h2>
+
+      <div class="cards c3 fill">
+        <div class="card reveal" style="--d:3">
+          <div class="n">Option A — today</div>
+          <h3>A spreadsheet heuristic</h3>
+          <p>Written once by someone who has since left. Nobody can say how far from optimal it is.</p>
+          <div class="fig">Cost: invisible</div>
+        </div>
+        <div class="card reveal" style="--d:4">
+          <div class="n">Option B — today</div>
+          <h3>An OR consultancy</h3>
+          <p>Three to six months, a one-shot artifact that rots the moment a constraint changes.</p>
+          <div class="fig"><b>$150–400k</b> · not re-runnable</div>
+        </div>
+        <div class="card hot reveal" style="--d:5">
+          <div class="n">Option C — the proposal</div>
+          <h3>Regenerate on demand</h3>
+          <p>Write down what "good" means. The algorithm gets written for you — repeatedly, for pennies.</p>
+          <div class="fig"><b>Minutes</b> · re-runnable forever</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 8 — THE PRODUCT IS THE EVALUATOR
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>The asset</span><span class="num">08 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">The durable asset</span>
+      <h2 class="mt-26 reveal" style="--d:1">The product is the evaluator,<br>not the algorithm.</h2>
+
+      <p class="lede mt-40 reveal" style="--d:3">The 200-line evolved heuristic is disposable. The thing worth
+        owning is the 77 lines that encode <b>what good means for this business.</b></p>
+
+      <div class="cards c3 fill">
+        <div class="card reveal" style="--d:5">
+          <div class="n">01</div><h3>Reusable</h3>
+          <p>Re-run it when tariffs, union rules or the fleet change. You cannot re-run a consultant.</p>
+        </div>
+        <div class="card reveal" style="--d:6">
+          <div class="n">02</div><h3>Compounding</h3>
+          <p>Each domain evaluator — markdown, slotting, changeover, nesting — is IP we own and redeploy across the vertical.</p>
+        </div>
+        <div class="card reveal" style="--d:7">
+          <div class="n">03</div><h3>Auditable</h3>
+          <p>A deterministic scoring function is something a CFO can actually sign off on.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 9 — DATA RESIDENCY
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Data residency</span><span class="num">09 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">The underrated wedge</span>
+      <h2 class="mt-26 reveal" style="--d:1">Code goes out. Scores come back.</h2>
+
+      <div class="fill">
+        <div class="residency">
+          <div class="res-box reveal" style="--d:3">
+            <div class="k">Outside — the model's side</div>
+            <h3>The model proposes</h3>
+            <p>Candidate programs, written blind. It never sees an order line, a cost, a SKU or a customer record.</p>
+          </div>
+          <div class="res-arrow reveal" style="--d:4">
+            <div class="lab">Candidate code</div><div class="line"></div>
+            <div class="sub">acquire</div>
+          </div>
+          <div class="res-box customer reveal" style="--d:5">
+            <div class="k">Inside the customer's environment</div>
+            <h3>The evaluator scores</h3>
+            <p><code>evaluator.py</code> runs on the customer's own data, on their own infrastructure, and returns one number.</p>
+          </div>
+        </div>
+        <div class="res-return reveal" style="--d:6">
+          <div class="track"></div><div class="head"></div>
+          <div class="cap">Score only &nbsp;<i>submit</i></div>
+        </div>
+      </div>
+
+      <div class="footnote reveal" style="--d:8">A structural property of the architecture, not a promise in a contract.
+        For accounts that have banned LLM access to operational data, this is often the difference between a deal and a policy review.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 10 — TIER 1 USE CASES
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Beachheads</span><span class="num">10 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Tier 1 — start here</span>
+      <h2 class="mt-26 reveal" style="--d:1">Four problems where "good" is exactly measurable.</h2>
+
+      <div class="cards c4 fill">
+        <div class="card hot reveal" style="--d:3">
+          <div class="n">Manufacturing</div>
+          <h3>Cutting stock &amp; nesting</h3>
+          <p>Steel, glass, textile, PCB panelization. Scrap measured to the gram. Incumbent software plateaued a decade ago.</p>
+          <div class="fig">1% yield on $500M<br><b>= $5M / yr</b></div>
+        </div>
+        <div class="card hot reveal" style="--d:4">
+          <div class="n">Retail</div>
+          <h3>Slotting &amp; pick-path</h3>
+          <p>Evaluator replays historical order lines. Every retailer already has the data.</p>
+          <div class="fig">10% picker distance<br><b>≈ 6–8% DC labor</b></div>
+        </div>
+        <div class="card hot reveal" style="--d:5">
+          <div class="n">Manufacturing</div>
+          <h3>Changeover scheduling</h3>
+          <p>Changeover matrices are plant-specific, so there is no off-the-shelf answer to buy.</p>
+          <div class="fig">1 OEE pt on $200M line<br><b>≈ $2M / yr</b></div>
+        </div>
+        <div class="card hot reveal" style="--d:6">
+          <div class="n">Retail</div>
+          <h3>Markdown optimization</h3>
+          <p>Backtest on historical sell-through. The objective is pure P&amp;L, with no translation step.</p>
+          <div class="fig">1–3 pts gross margin<br><b>on eligible stock</b></div>
+        </div>
+      </div>
+
+      <div class="footnote reveal" style="--d:8">Ranked on evaluator quality × value density × solver gap.
+        Tier 2 — labor scheduling, ship-from-store, load planning, car sequencing, replenishment, maintenance windows.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 11 — THE CHAIN
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Quantifying impact</span><span class="num">11 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Always walk the full chain</span>
+      <h2 class="mt-26 reveal" style="--d:1">Engineers stop at step one.<br>Managers fund step four.</h2>
+
+      <div class="chain fill">
+        <div class="step reveal" style="--d:3">
+          <div class="k">Step 01</div><div class="t">Algorithm metric</div>
+          <div class="s">score 0.3833 → 0.5378<br>means nothing to anyone</div>
+        </div>
+        <div class="step reveal" style="--d:4">
+          <div class="k">Step 02</div><div class="t">Operational metric</div>
+          <div class="s">−48.6% distance vs seed<br>km driven per week</div>
+        </div>
+        <div class="step reveal" style="--d:5">
+          <div class="k">Step 03</div><div class="t">Financial metric</div>
+          <div class="s">× fully-loaded cost/km<br>fuel, driver, vehicle, maintenance</div>
+        </div>
+        <div class="step last reveal" style="--d:6">
+          <div class="k">Step 04</div><div class="t">P&amp;L line → cash</div>
+          <div class="s">logistics cost line<br>→ EBIT</div>
+        </div>
+      </div>
+
+      <div class="footnote reveal" style="--d:8">The chain is the whole argument. A number that stops at step one
+        is a number the room cannot act on.</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 12 — THE VALUE FORMULA
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>The formula</span><span class="num">12 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Show every term</span>
+      <h2 class="mt-26 reveal" style="--d:1">Annual value, with nothing hidden.</h2>
+
+      <div class="two fill">
+        <div class="formula reveal" style="--d:3">
+          Annual value<br>
+          &nbsp;&nbsp;<span class="op">=</span> Addressable spend<br>
+          &nbsp;&nbsp;<span class="op">×</span> Improvement %&nbsp;&nbsp;<span class="note">← your backtest</span><br>
+          &nbsp;&nbsp;<span class="op">×</span> <span class="hl">Realization factor</span>&nbsp;&nbsp;<span class="note">← 0.3–0.6</span><br>
+          &nbsp;&nbsp;<span class="op">×</span> Adoption %&nbsp;&nbsp;<span class="note">← year one</span>
+        </div>
+        <div class="reveal" style="--d:5">
+          <div class="card hot">
+            <div class="n">The highest-trust move in the deck</div>
+            <h3>Put 0.4 in your own model, unprompted</h3>
+            <p>Every experienced manager knows a 5% modeled routing gain becomes about 2% in reality —
+              drivers deviate, plans get re-cut mid-day, exceptions happen.</p>
+            <p>Including a realization factor signals you have shipped optimization before.
+              Omitting it signals you have not.</p>
+          </div>
+          <div class="footnote mt-26">Then present conservative / base / upside — and lead with conservative.
+            If conservative clears the bar, you never have to defend the upside.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 13 — WORKED EXAMPLE
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Worked example</span><span class="num">13 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Worked example</span>
+      <h2 class="mt-26 reveal" style="--d:1">DC slotting for a mid-size grocer.</h2>
+
+      <div class="rows figs fill">
+        <div class="row reveal" style="--d:3">
+          <div class="idx">$40M</div>
+          <div class="main"><strong>Addressable: annual DC picking labor</strong></div>
+          <div class="side">Source: <b>customer's cost center</b></div>
+        </div>
+        <div class="row reveal" style="--d:4">
+          <div class="idx">−12%</div>
+          <div class="main"><strong>Improvement: picker travel distance</strong></div>
+          <div class="side">Source: <b>backtest, 90 days of order lines</b></div>
+        </div>
+        <div class="row reveal" style="--d:5">
+          <div class="idx">×0.55</div>
+          <div class="main"><strong>Travel → labor conversion</strong></div>
+          <div class="side">Travel is <b>~55% of pick time</b> (time-and-motion)</div>
+        </div>
+        <div class="row reveal" style="--d:6">
+          <div class="idx">×0.45</div>
+          <div class="main"><strong>Realization factor</strong></div>
+          <div class="side">Congestion, replen conflicts, <b>training lag</b></div>
+        </div>
+        <div class="row reveal" style="--d:7">
+          <div class="idx">3 / 8</div>
+          <div class="main"><strong>Adoption: DCs live in year one</strong></div>
+          <div class="side">Per the <b>rollout plan</b></div>
+        </div>
+      </div>
+
+      <div class="ledger reveal" style="--d:9">
+        <div><div class="k">Year-one value</div><div class="v hot">$1.34M</div></div>
+        <div><div class="k">Run-rate, full adoption</div><div class="v">$3.56M</div></div>
+        <div><div class="k">Evidence rung</div><div class="v">L2</div></div>
+        <div><div class="k">Time to produce</div><div class="v">6 weeks</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 14 — CREDIBILITY LADDER
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Credibility</span><span class="num">14 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Know your rung. Name it out loud.</span>
+      <h2 class="mt-26 reveal" style="--d:1">Never claim a rung above the one you are on.</h2>
+
+      <div class="two fill" style="grid-template-columns:1.5fr 1fr">
+        <div class="ladder">
+          <div class="rung reveal" style="--d:3"><div class="lv">L0</div><div class="txt">Anecdote or vendor claim</div></div>
+          <div class="rung on reveal" style="--d:4"><div class="lv">L1</div><div class="txt">Toy benchmark, synthetic data</div><div class="here">This repo, today</div></div>
+          <div class="rung goal reveal" style="--d:5"><div class="lv">L2</div><div class="txt">Customer's real historical data, offline replay</div><div class="here">The quarter's goal</div></div>
+          <div class="rung reveal" style="--d:6"><div class="lv">L3</div><div class="txt">Shadow mode in production — recommends, doesn't act</div></div>
+          <div class="rung reveal" style="--d:7"><div class="lv">L4</div><div class="txt">A/B or staggered rollout with holdout</div></div>
+          <div class="rung reveal" style="--d:8"><div class="lv">L5</div><div class="txt">Full rollout, sustained measurement</div></div>
+        </div>
+        <div class="reveal" style="--d:6">
+          <p class="lede" style="font-size:29px">Saying <b>"we're at L1; L2 costs six weeks and one customer's
+            data extract"</b> buys more trust than any number on the slide.</p>
+          <div class="footnote mt-32">Claiming L4 value from L1 evidence is how these projects get killed in month five.</div>
+          <div class="footnote mt-20">Measurement plan: hold out by unit, not by time. Three DCs on, three matched DCs off.
+            Pre-register the metric with the finance owner. Report the counterfactual. Instrument override rate.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 15 — COST INVERSION (dark statement)
+     ========================================================= -->
+<section class="slide dark">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Cost</span><span class="num">15 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag ghost reveal" style="--d:0">Invert the assumption</span>
+      <p class="pull fill-t reveal" style="--d:2">Compute is a rounding error.<br>The cost is <em>writing down
+        what good means</em> — and that artifact is reusable forever.</p>
+
+      <div class="ledger reveal" style="--d:5">
+        <div><div class="k">Full CVRP evolution</div><div class="v">97,479 tok</div></div>
+        <div><div class="k">A 1000× larger search</div><div class="v">$30–250</div></div>
+        <div><div class="k">Engineering the evaluator</div><div class="v" style="color:#E2431F">2–4 weeks</div></div>
+        <div><div class="k">Data plumbing</div><div class="v">the long pole</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 16 — RISKS
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Risk</span><span class="num">16 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Risks and mitigations</span>
+      <h2 class="mt-26 reveal" style="--d:1">What kills this, and what we do about it.</h2>
+
+      <div class="rows tight fill">
+        <div class="row reveal" style="--d:3">
+          <div class="sev">High</div>
+          <div class="main"><strong>Reward hacking</strong>
+            <span>The heuristic games the evaluator instead of the business.</span></div>
+          <div class="side">Hard feasibility gate (already returns <b>−10000</b> on infeasible); adversarial instance generator; an independently-written second scorer for the champion only.</div>
+        </div>
+        <div class="row reveal" style="--d:4">
+          <div class="sev">High</div>
+          <div class="main"><strong>Overfitting to the training instances</strong>
+            <span>This repo does not yet do a train/test split.</span></div>
+          <div class="side">Split the instance pool; report the <b>test-set score exclusively</b>. Phase 0.</div>
+        </div>
+        <div class="row reveal" style="--d:5">
+          <div class="sev">High</div>
+          <div class="main"><strong>It doesn't scale to production instance sizes</strong>
+            <span>The evolved heuristic is O(n²)–O(n³) and has only been run at N ≤ 25.</span></div>
+          <div class="side">Add runtime as a second metric and use <b>Pareto sampling</b>; validate at customer scale before any claim.</div>
+        </div>
+        <div class="row reveal" style="--d:6">
+          <div class="sev">Medium</div>
+          <div class="main"><strong>"We already have OR-Tools / Gurobi"</strong>
+            <span>Correct — and we don't compete there.</span></div>
+          <div class="side">Position on problems with <b>no off-the-shelf model</b>, and on re-run economics.</div>
+        </div>
+      </div>
+
+      <div class="footnote reveal" style="--d:8">Also tracked: private-preview API risk (one thin adapter is the only coupling point),
+        unsafe code reaching production (sandboxed execution, human review before promotion), and non-determinism (pin the champion, treat evolution as a build step).</div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 17 — STAGED PLAN + KILL CRITERIA
+     ========================================================= -->
+<section class="slide">
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>The plan</span><span class="num">17 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Staged plan with published kill criteria</span>
+      <h2 class="mt-26 reveal" style="--d:1">Three ways to stop. All of them stated in advance.</h2>
+
+      <div class="phases fill">
+        <div class="phase reveal" style="--d:3">
+          <div class="p">Phase 0</div><h3>Harden</h3>
+          <div class="cost">3 weeks · 1 engineer</div>
+          <p>Train/test split. Scale to N = 200–1000. Multi-metric Pareto. Adversarial instance generator. Cost telemetry.</p>
+          <div class="kill"><b>Kill if</b>the evolved heuristic can't stay within 5% of OR-Tools at N = 500.</div>
+        </div>
+        <div class="phase reveal" style="--d:4">
+          <div class="p">Phase 1</div><h3>One real backtest</h3>
+          <div class="cost">6 weeks · 2 eng · 1 partner</div>
+          <p>Pick one Tier-1 use case. Build the evaluator on the customer's historical data. L1 → L2.</p>
+          <div class="kill"><b>Kill if</b>the backtest shows &lt;3% improvement against their current policy.</div>
+        </div>
+        <div class="phase reveal" style="--d:5">
+          <div class="p">Phase 2</div><h3>Repeatability</h3>
+          <div class="cost">6 weeks · 2 eng · 2 partners</div>
+          <p>Second and third evaluator, different verticals. Measure evaluator build time — the unit economic that decides everything.</p>
+          <div class="kill"><b>Kill if</b>evaluator #3 takes as long as #1. No learning curve, no business.</div>
+        </div>
+        <div class="phase reveal" style="--d:6">
+          <div class="p">Phase 3</div><h3>Productize</h3>
+          <div class="cost">Only if 0–2 clear</div>
+          <p>Evaluator SDK, template library, harness. Hand it to the field teams and get out of the way.</p>
+          <div class="kill"><b>Gate</b>Reached only on evidence, never on enthusiasm.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 18 — GO / NO-GO + CLOSING
+     ========================================================= -->
+<section class="slide">
+  <svg class="route" viewBox="0 0 1000 1080" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <path class="ghost" d="M520 540 L300 250 L760 190 L880 470 L640 330 L410 640 L820 760 L560 900 L250 820 L520 540"/>
+    <path class="live"  d="M520 540 L410 640 L250 820 L560 900 L820 760 L520 540 L640 330 L300 250 L760 190 L880 470 L520 540"/>
+    <g>
+      <circle class="stop pop" cx="300" cy="250" r="11" style="animation-delay:1.4s"/>
+      <circle class="stop pop" cx="760" cy="190" r="11" style="animation-delay:1.5s"/>
+      <circle class="stop pop" cx="880" cy="470" r="11" style="animation-delay:1.6s"/>
+      <circle class="stop pop" cx="640" cy="330" r="11" style="animation-delay:1.7s"/>
+      <circle class="stop pop" cx="410" cy="640" r="11" style="animation-delay:1.8s"/>
+      <circle class="stop pop" cx="820" cy="760" r="11" style="animation-delay:1.9s"/>
+      <circle class="stop pop" cx="560" cy="900" r="11" style="animation-delay:2.0s"/>
+      <circle class="stop pop" cx="250" cy="820" r="11" style="animation-delay:2.1s"/>
+      <circle class="depot pop" cx="520" cy="540" r="17" style="animation-delay:.5s"/>
+    </g>
+  </svg>
+  <div class="fade-b"></div>
+
+  <div class="frame">
+    <div class="chrome">
+      <span class="mark">Optimization <b>Foundry</b></span>
+      <span class="right"><span>Go / no-go</span><span class="num">18 / 18</span></span>
+    </div>
+    <div class="body">
+      <span class="tag reveal" style="--d:0">Go / no-go for a real business</span>
+      <h2 class="sm mt-26 reveal" style="--d:1;width:1120px">Three evaluators built.<br>Median build under three weeks.<br>Two verified L2 results.</h2>
+
+      <p class="title-lede mt-40 reveal" style="--d:4">Two engineers, one quarter, three design partners.
+        <b>If the kill criteria fire, we say so and stop.</b></p>
+
+      <div class="ledger reveal" style="--d:6">
+        <div><div class="k">Engineers</div><div class="v hot">2</div></div>
+        <div><div class="k">Quarters</div><div class="v">1</div></div>
+        <div><div class="k">Design partners</div><div class="v">3</div></div>
+        <div><div class="k">Verified backtests</div><div class="v">2 ≥ 3%</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- Deck chrome lives outside the 1920x1080 stage -->
+<div class="progress" id="progress"></div>
+<nav class="deck-controls" aria-label="Slide navigation">
+  <button id="prevBtn" aria-label="Previous slide">←</button>
+  <span id="counter">01 / 18</span>
+  <button id="nextBtn" aria-label="Next slide">→</button>
+</nav>
+<div class="edit-hotzone" title="Edit mode (E)"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">&#9998;</button>
+
+<script>
+/* ===========================================================
+   SLIDE CONTROLLER
+   Fixed-stage scaling + keyboard / wheel / touch navigation.
+   =========================================================== */
+class SlidePresentation {
+  constructor(){
+    this.slides  = Array.from(document.querySelectorAll('.slide'));
+    this.stage   = document.getElementById('deckStage');
+    this.counter = document.getElementById('counter');
+    this.bar     = document.getElementById('progress');
+    this.current = 0;
+    this.setupStageScale();
+    this.setupKeyboardNav();
+    this.setupPointerNav();
+    this.show(0);
+  }
+
+  /* Scale the whole 1920x1080 canvas to the window; letterbox as needed. */
+  setupStageScale(){
+    const scale = () => {
+      const f = Math.min(window.innerWidth/1920, window.innerHeight/1080);
+      const x = (window.innerWidth  - 1920*f)/2;
+      const y = (window.innerHeight - 1080*f)/2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+    };
+    scale();
+    window.addEventListener('resize', scale);
+  }
+
+  setupKeyboardNav(){
+    document.addEventListener('keydown', e => {
+      if (document.body.classList.contains('editing') &&
+          e.target.getAttribute && e.target.getAttribute('contenteditable')) return;
+      switch(e.key){
+        case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown':
+          e.preventDefault(); this.next(); break;
+        case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+          e.preventDefault(); this.prev(); break;
+        case 'Home': e.preventDefault(); this.show(0); break;
+        case 'End':  e.preventDefault(); this.show(this.slides.length-1); break;
+      }
+    });
+  }
+
+  setupPointerNav(){
+    document.getElementById('nextBtn').addEventListener('click', () => this.next());
+    document.getElementById('prevBtn').addEventListener('click', () => this.prev());
+
+    /* Wheel, throttled so one gesture moves one slide */
+    let lock = false;
+    window.addEventListener('wheel', e => {
+      if (document.body.classList.contains('editing') || lock) return;
+      if (Math.abs(e.deltaY) < 18) return;
+      lock = true; setTimeout(()=>{ lock = false; }, 620);
+      (e.deltaY > 0) ? this.next() : this.prev();
+    }, {passive:true});
+
+    /* Touch swipe */
+    let x0 = null;
+    window.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, {passive:true});
+    window.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 55) (dx < 0) ? this.next() : this.prev();
+      x0 = null;
+    }, {passive:true});
+  }
+
+  next(){ this.show(this.current + 1); }
+  prev(){ this.show(this.current - 1); }
+
+  show(i){
+    this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+    this.slides.forEach((s, n) => {
+      const on = (n === this.current);
+      s.classList.toggle('active', on);
+      s.classList.toggle('visible', on);
+    });
+    const pad = n => String(n).padStart(2,'0');
+    this.counter.textContent = `${pad(this.current+1)} / ${pad(this.slides.length)}`;
+    this.bar.style.width = ((this.current+1)/this.slides.length*100) + '%';
+  }
+}
+const deck = new SlidePresentation();
+window.deck = deck;   /* exposed for programmatic control / export tooling */
+
+/* ===========================================================
+   INLINE TEXT EDITING
+   Hover the top-left corner or press E. Ctrl/Cmd+S downloads
+   an edited copy; changes also persist to localStorage.
+   =========================================================== */
+const editor = {
+  isActive:false,
+  sel:'h1,h2,h3,p,span,div.txt,div.t,div.s,div.k,div.v,div.fig,div.kill,div.cost,strong,em,b,code',
+  toggle(){
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    btn.classList.toggle('active', this.isActive);
+    document.querySelectorAll('.deck-stage ' + this.sel).forEach(el => {
+      if (el.querySelector(this.sel)) return;            /* leaf nodes only */
+      el.contentEditable = this.isActive ? 'true' : 'false';
+    });
+    if (!this.isActive) this.save();
+  },
+  save(){
+    try { localStorage.setItem('optimization-foundry-deck', document.getElementById('deckStage').innerHTML); }
+    catch(e){ /* storage unavailable — editing still works for the session */ }
+  },
+  restore(){
+    try {
+      const html = localStorage.getItem('optimization-foundry-deck');
+      if (html) document.getElementById('deckStage').innerHTML = html;
+    } catch(e){}
+  }
+};
+
+const btn     = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+
+btn.addEventListener('click', () => editor.toggle());
+hotzone.addEventListener('click', () => editor.toggle());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); btn.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => {
+  hideTimeout = setTimeout(() => { if (!editor.isActive) btn.classList.remove('show'); }, 400);
+});
+btn.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+btn.addEventListener('mouseleave', () => {
+  hideTimeout = setTimeout(() => { if (!editor.isActive) btn.classList.remove('show'); }, 400);
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.key === 'e' || e.key === 'E') && !(e.target.getAttribute && e.target.getAttribute('contenteditable'))) {
+    editor.toggle();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    editor.save();
+    const blob = new Blob([document.documentElement.outerHTML], {type:'text/html'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'business-case.html';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+});
+</script>
+</body>
+</html>

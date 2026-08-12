@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How AlphaEvolve Works — an evolutionary coding agent</title>
+
+<!-- ===========================================
+     FONTS
+     Display : Cabinet Grotesk  (Fontshare)
+     Body    : Supreme          (Fontshare)
+     Mono    : JetBrains Mono   (Google Fonts)
+     =========================================== -->
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@800,700,500&f[]=supreme@400,500,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+/* ===========================================
+   1. THEME TOKENS
+   Change these to re-skin the entire deck.
+   Palette: "phosphor" — deep ink canvas, one
+   saturated acid-lime accent, ember for warnings.
+   =========================================== */
+:root{
+  /* canvas */
+  --stage-bg:#070906;
+  --slide-bg:#0B0E0A;
+  --ink:#0B0E0A;
+  --ink-2:#11150F;
+  --panel:rgba(255,255,255,.035);
+  --panel-line:rgba(198,242,78,.16);
+  --hairline:rgba(255,255,255,.09);
+
+  /* type colours */
+  --fg:#F2F5EC;
+  --fg-dim:#98A392;
+  --fg-faint:#5E6A59;
+
+  /* the single saturated accent */
+  --acc:#C6F24E;
+  --acc-deep:#8FBE1F;
+  --acc-glow:rgba(198,242,78,.28);
+  /* used sparingly, for caveats / negatives only */
+  --ember:#FF7A3D;
+
+  /* type */
+  --f-display:'Cabinet Grotesk','Cabinet Grotesk Variable',Georgia,serif;
+  --f-body:'Supreme','Supreme Variable',Helvetica,sans-serif;
+  --f-mono:'JetBrains Mono','SFMono-Regular',Menlo,monospace;
+
+  /* motion */
+  --ease:cubic-bezier(.16,1,.3,1);
+  --dur:.72s;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* ===========================================
+   2. FIXED 16:9 STAGE — viewport-base.css
+   (included in full, verbatim)
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+/* ===========================================
+   3. ATMOSPHERE
+   Layered gradient wash + engineering grid +
+   SVG grain. Sits behind every slide.
+   =========================================== */
+.deck-stage{
+  background:
+    radial-gradient(1200px 780px at 84% -10%, rgba(198,242,78,.13) 0%, transparent 62%),
+    radial-gradient(980px 700px at 6% 108%, rgba(143,190,31,.10) 0%, transparent 60%),
+    radial-gradient(1500px 900px at 50% 50%, rgba(255,255,255,.022) 0%, transparent 70%),
+    var(--ink);
+}
+.deck-stage::before{
+  /* fine engineering grid, 80px major / 16px minor */
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(198,242,78,.055) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(198,242,78,.055) 1px,transparent 1px),
+    linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
+  background-size:320px 320px,320px 320px,64px 64px,64px 64px;
+  mask-image:radial-gradient(1400px 900px at 50% 42%,#000 0%,rgba(0,0,0,.35) 68%,transparent 100%);
+  -webkit-mask-image:radial-gradient(1400px 900px at 50% 42%,#000 0%,rgba(0,0,0,.35) 68%,transparent 100%);
+}
+.deck-stage::after{
+  /* film grain */
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E");
+}
+.slide{background:transparent}
+
+/* ===========================================
+   4. SLIDE SCAFFOLD
+   Every slide uses .pad for the 1920×1080 safe area.
+   =========================================== */
+.pad{
+  position:absolute;inset:0;z-index:2;
+  padding:96px 128px 104px;
+  display:flex;flex-direction:column;
+}
+.pad.center{justify-content:center}
+/* Header stays pinned at a consistent height across slides; the body block
+   absorbs the remaining space and centres itself inside it. */
+.body-block{
+  flex:1 1 auto;min-height:0;
+  display:flex;flex-direction:column;justify-content:center;
+  padding-top:46px;
+}
+
+/* corner registration marks — quiet technical texture */
+.tick{position:absolute;width:26px;height:26px;border:1px solid rgba(198,242,78,.30);z-index:3;pointer-events:none}
+.tick.tl{top:52px;left:52px;border-right:0;border-bottom:0}
+.tick.br{bottom:52px;right:52px;border-left:0;border-top:0}
+
+/* ===========================================
+   5. TYPOGRAPHY SYSTEM
+   =========================================== */
+body{font-family:var(--f-body);color:var(--fg);-webkit-font-smoothing:antialiased}
+
+.eyebrow{
+  font-family:var(--f-mono);font-size:20px;font-weight:500;
+  letter-spacing:.30em;text-transform:uppercase;color:var(--acc);
+  display:flex;align-items:center;gap:20px;
+}
+.eyebrow::before{content:"";width:52px;height:2px;background:var(--acc);flex:none}
+.eyebrow .num{color:var(--fg-faint);letter-spacing:.18em}
+
+h1{
+  font-family:var(--f-display);font-weight:800;font-size:150px;line-height:.90;
+  letter-spacing:-.035em;
+}
+h2{
+  font-family:var(--f-display);font-weight:800;font-size:82px;line-height:1.02;
+  letter-spacing:-.026em;
+}
+h2 em{font-style:normal;color:var(--acc)}
+h3{font-family:var(--f-display);font-weight:700;font-size:38px;letter-spacing:-.012em;line-height:1.15}
+
+.lede{font-size:38px;line-height:1.45;color:var(--fg-dim);font-weight:400;max-width:1180px}
+.lede b{color:var(--fg);font-weight:700}
+.lede .hi{color:var(--acc);font-weight:700}
+
+p.body{font-size:30px;line-height:1.5;color:var(--fg-dim)}
+.mono{font-family:var(--f-mono)}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+/* ===========================================
+   6. COMPONENTS
+   =========================================== */
+
+/* --- bullet list (max 3 per slide, speaker-led) --- */
+.bullets{list-style:none;display:flex;flex-direction:column;gap:38px;max-width:1400px}
+.bullets li{display:flex;gap:30px;align-items:flex-start}
+.bullets .idx{
+  font-family:var(--f-mono);font-size:20px;font-weight:700;color:var(--acc);
+  border:1px solid var(--panel-line);border-radius:999px;
+  width:52px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(198,242,78,.06);margin-top:4px;
+}
+.bullets .txt{font-size:34px;line-height:1.42;color:var(--fg)}
+.bullets .txt small{display:block;font-size:26px;line-height:1.45;color:var(--fg-dim);margin-top:10px}
+
+/* --- panel / card --- */
+.card{
+  background:var(--panel);border:1px solid var(--hairline);border-radius:18px;
+  padding:34px 38px;position:relative;overflow:hidden;
+}
+.card.acc{border-color:var(--panel-line);background:rgba(198,242,78,.05)}
+.card .k{font-family:var(--f-mono);font-size:19px;letter-spacing:.20em;text-transform:uppercase;color:var(--fg-faint)}
+.card .v{font-family:var(--f-mono);font-size:56px;font-weight:700;color:var(--fg);margin-top:12px;letter-spacing:-.02em}
+.card .v.hi{color:var(--acc)}
+.card .s{font-size:23px;color:var(--fg-dim);margin-top:10px;line-height:1.35}
+
+/* --- code block --- */
+.code{
+  background:rgba(0,0,0,.46);border:1px solid var(--hairline);border-radius:16px;
+  font-family:var(--f-mono);font-size:25px;line-height:1.62;color:#DCE6CE;
+  padding:30px 34px;white-space:pre;overflow:hidden;position:relative;
+}
+.code .cm{color:#63705C}
+.code .kw{color:var(--acc)}
+.code .st{color:#9BD0FF}
+.code .fn{color:#F2F5EC}
+.code .nm{color:#FFC98A}
+.code .mk{color:var(--ember);font-weight:700}
+.code-cap{
+  font-family:var(--f-mono);font-size:19px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--fg-faint);margin-bottom:16px;display:flex;gap:16px;align-items:center;
+}
+.code-cap b{color:var(--acc);font-weight:500}
+
+/* --- flow diagram (slide 4) --- */
+.flow{position:relative;display:flex;gap:40px;align-items:stretch}
+.node{
+  flex:1;background:rgba(255,255,255,.04);border:1px solid var(--hairline);
+  border-radius:18px;padding:30px 28px 32px;position:relative;
+}
+.node.hot{border-color:var(--acc);background:rgba(198,242,78,.09);box-shadow:0 0 0 1px var(--acc-glow),0 24px 60px rgba(198,242,78,.10)}
+.node .step{font-family:var(--f-mono);font-size:18px;letter-spacing:.22em;color:var(--fg-faint)}
+.node .nm{font-family:var(--f-display);font-weight:700;font-size:34px;line-height:1.12;margin-top:14px;letter-spacing:-.01em}
+.node.hot .nm{color:var(--acc)}
+.node .ds{font-size:22px;line-height:1.42;color:var(--fg-dim);margin-top:14px}
+.arrow{
+  align-self:center;flex:none;width:40px;color:var(--acc);font-family:var(--f-mono);
+  font-size:34px;text-align:center;
+}
+
+/* --- comparison table --- */
+table.rt{width:100%;border-collapse:collapse}
+table.rt th{
+  font-family:var(--f-mono);font-size:20px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--fg-faint);font-weight:500;text-align:right;padding:0 26px 20px;
+  border-bottom:1px solid var(--hairline);
+}
+table.rt th:first-child{text-align:left}
+table.rt td{
+  padding:26px;font-size:31px;color:var(--fg-dim);text-align:right;
+  border-bottom:1px solid rgba(255,255,255,.05);
+}
+table.rt td:first-child{text-align:left;color:var(--fg);font-size:32px}
+table.rt td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;color:var(--fg)}
+table.rt tr.win td{color:var(--acc)}
+table.rt tr.win td:first-child{color:var(--acc);font-weight:700}
+table.rt tr.win td.n{color:var(--acc);font-weight:700}
+table.rt tr.dim td{color:var(--fg-faint)}
+table.rt tr.dim td.n{color:var(--fg-faint)}
+
+/* --- key/value telemetry rows --- */
+.kv{display:flex;justify-content:space-between;align-items:baseline;
+  padding:15px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.kv .k{font-size:27px;color:var(--fg-dim)}
+.kv .v{font-family:var(--f-mono);font-size:29px;color:var(--fg);font-variant-numeric:tabular-nums}
+.kv .v.hi{color:var(--acc);font-weight:700}
+
+/* --- big statement --- */
+.statement{font-family:var(--f-display);font-weight:800;font-size:96px;line-height:1.05;letter-spacing:-.03em;max-width:1560px}
+.statement .hi{color:var(--acc)}
+
+/* --- badge row --- */
+.badges{display:flex;gap:14px;flex-wrap:wrap}
+.badge{
+  font-family:var(--f-mono);font-size:20px;letter-spacing:.10em;color:var(--fg-dim);
+  border:1px solid var(--hairline);border-radius:999px;padding:11px 22px;background:rgba(255,255,255,.03);
+}
+.badge b{color:var(--acc);font-weight:500}
+
+/* ===========================================
+   7. REVEAL ANIMATIONS
+   Staggered via inline --d (0,1,2,3...).
+   =========================================== */
+.reveal{
+  opacity:0;transform:translateY(34px);
+  transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);
+  transition-delay:calc(var(--d,0) * 95ms);
+}
+.slide.visible .reveal{opacity:1;transform:translateY(0)}
+
+.reveal-l{
+  opacity:0;transform:translateX(-46px);
+  transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);
+  transition-delay:calc(var(--d,0) * 95ms);
+}
+.slide.visible .reveal-l{opacity:1;transform:translateX(0)}
+
+.reveal-s{
+  opacity:0;transform:scale(.94);
+  transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);
+  transition-delay:calc(var(--d,0) * 95ms);
+}
+.slide.visible .reveal-s{opacity:1;transform:scale(1)}
+
+.reveal-blur{
+  opacity:0;filter:blur(14px);
+  transition:opacity .9s var(--ease),filter .9s var(--ease);
+  transition-delay:calc(var(--d,0) * 95ms);
+}
+.slide.visible .reveal-blur{opacity:1;filter:blur(0)}
+
+/* line-wipe rule used as a section divider */
+.rule{height:1px;background:linear-gradient(90deg,var(--acc),rgba(198,242,78,0));
+  transform:scaleX(0);transform-origin:0 50%;
+  transition:transform 1s var(--ease);transition-delay:calc(var(--d,0) * 95ms)}
+.slide.visible .rule{transform:scaleX(1)}
+
+/* slow accent pulse on the loop diagram's hot node */
+@keyframes breathe{0%,100%{box-shadow:0 0 0 1px var(--acc-glow),0 24px 60px rgba(198,242,78,.08)}
+                   50%{box-shadow:0 0 0 1px var(--acc-glow),0 24px 80px rgba(198,242,78,.24)}}
+.slide.visible .node.hot{animation:breathe 4.2s var(--ease) 1.2s infinite}
+
+@media (prefers-reduced-motion: reduce){
+  .slide.visible .node.hot{animation:none}
+  .reveal,.reveal-l,.reveal-s,.reveal-blur,.rule{transition-delay:0ms !important}
+}
+
+/* ===========================================
+   8. DECK CHROME (outside the 1920×1080 stage)
+   clamp() is allowed here — it is not slide content.
+   =========================================== */
+.chrome{
+  position:fixed;z-index:1000;font-family:var(--f-mono);
+  color:var(--fg-faint);pointer-events:none;user-select:none;
+}
+.chrome.counter{
+  right:clamp(14px,2.2vw,34px);bottom:clamp(12px,2vw,28px);
+  font-size:clamp(11px,1.05vw,16px);letter-spacing:.20em;
+}
+.chrome.counter b{color:var(--acc);font-weight:700}
+.chrome.label{
+  left:clamp(14px,2.2vw,34px);bottom:clamp(12px,2vw,28px);
+  font-size:clamp(10px,.95vw,14px);letter-spacing:.24em;text-transform:uppercase;
+}
+.progress{
+  position:fixed;left:0;top:0;height:3px;z-index:1001;
+  background:linear-gradient(90deg,var(--acc-deep),var(--acc));
+  transition:width .5s var(--ease);box-shadow:0 0 18px var(--acc-glow);
+}
+</style>
+</head>
+<body>
+
+<div class="deck-viewport">
+  <div class="progress" id="progress" style="width:0"></div>
+  <main class="deck-stage" id="deckStage" aria-label="How AlphaEvolve works">
+
+  <!-- ============================================================
+       SLIDE 1 — TITLE
+       ============================================================ -->
+  <section class="slide active" data-label="Title">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad center">
+      <div class="eyebrow reveal" style="--d:0">Technical explainer<span class="num">/ 16</span></div>
+
+      <h1 class="reveal-blur" style="--d:1;margin-top:44px">
+        How<br><span style="color:var(--acc)">AlphaEvolve</span><br>works
+      </h1>
+
+      <div class="rule" style="--d:3;margin:52px 0 44px;width:900px"></div>
+
+      <p class="lede reveal" style="--d:4;max-width:1240px">
+        An <b>evolutionary coding agent</b>: a language model wrapped in a search loop,
+        graded by code you write. Every number in this deck is reproduced from
+        <span class="mono" style="color:var(--acc)">tutorial1/</span> and
+        <span class="mono" style="color:var(--acc)">tutorial2/</span> in this repo.
+      </p>
+
+      <div class="badges reveal" style="--d:5;margin-top:56px">
+        <span class="badge">model <b>gemini-3.5-flash</b></span>
+        <span class="badge">problem <b>CVRP</b> + <b>subset-sum</b></span>
+        <span class="badge">budget <b>6 candidates</b></span>
+        <span class="badge">seed <b>5 lines</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 2 — THE PROBLEM
+       ============================================================ -->
+  <section class="slide" data-label="The problem">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad center">
+      <div class="eyebrow reveal" style="--d:0">01 — The problem</div>
+
+      <h2 class="reveal" style="--d:1;margin-top:40px;max-width:1500px">
+        An LLM writes the code<br>once. Hard problems<br>need <em>search</em>.
+      </h2>
+
+      <div class="rule" style="--d:2;margin:52px 0 48px;width:760px"></div>
+
+      <p class="lede reveal" style="--d:3">
+        Ask a model for a vehicle-routing heuristic and you get one plausible answer,
+        graded by nothing. NP-hard problems don't reward plausibility —
+        they reward <span class="hi">thousands of measured attempts</span>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 3 — WHAT IT IS
+       ============================================================ -->
+  <section class="slide" data-label="What it is">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad center">
+      <div class="eyebrow reveal" style="--d:0">02 — Definition</div>
+
+      <div class="statement reveal" style="--d:1;margin-top:46px">
+        AlphaEvolve evolves<br><span class="hi">whole programs</span>,<br>not prompts.
+      </div>
+
+      <div class="rule" style="--d:3;margin:54px 0 46px;width:1000px"></div>
+
+      <p class="lede reveal" style="--d:4">
+        The unit of mutation is a block of source code. The unit of selection is a
+        <b>number your evaluator returns</b>. Nothing survives because it sounded good —
+        it survives because it <span class="hi">measured better</span>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 4 — THE CORE LOOP
+       ============================================================ -->
+  <section class="slide" data-label="The loop">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad">
+      <div class="eyebrow reveal" style="--d:0">03 — The core loop</div>
+      <h2 class="reveal" style="--d:1;margin-top:26px">Four moving parts, run to a budget</h2>
+
+      <div class="body-block">
+      <div class="flow">
+        <div class="node reveal-s" style="--d:2">
+          <div class="step">01</div>
+          <div class="nm">Program<br>database</div>
+          <div class="ds">Every candidate ever scored, kept with its lineage and its metrics.</div>
+        </div>
+        <div class="arrow reveal" style="--d:3">&#8594;</div>
+        <div class="node reveal-s" style="--d:3">
+          <div class="step">02</div>
+          <div class="nm">Prompt<br>sampler</div>
+          <div class="ds">Draws a parent plus a few high-scoring <i>inspirations</i> to put in context.</div>
+        </div>
+        <div class="arrow reveal" style="--d:4">&#8594;</div>
+        <div class="node reveal-s" style="--d:4">
+          <div class="step">03</div>
+          <div class="nm">Gemini<br>ensemble</div>
+          <div class="ds">Rewrites the evolve block. Emits a new candidate program.</div>
+        </div>
+        <div class="arrow reveal" style="--d:5">&#8594;</div>
+        <div class="node hot reveal-s" style="--d:5">
+          <div class="step">04</div>
+          <div class="nm">Your<br>evaluator</div>
+          <div class="ds">Runs the code on real inputs. Returns one honest number.</div>
+        </div>
+      </div>
+
+      <!-- return path: scores + survivors flow back into the database -->
+      <div class="reveal" style="--d:6;position:relative;margin-top:26px;height:132px">
+        <svg viewBox="0 0 1664 132" width="1664" height="132" style="position:absolute;left:0;top:0;max-width:none;max-height:none" aria-hidden="true">
+          <path d="M1493 4 L1493 74 Q1493 96 1471 96 L193 96 Q171 96 171 74 L171 22"
+                fill="none" stroke="#8FBE1F" stroke-width="2" stroke-dasharray="9 8" opacity=".75"/>
+          <path d="M171 4 L163 26 L179 26 Z" fill="#C6F24E"/>
+        </svg>
+        <div style="position:absolute;left:50%;top:74px;transform:translateX(-50%);
+                    background:var(--ink);padding:0 26px;font-family:var(--f-mono);
+                    font-size:22px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)">
+          survivors + scores rejoin the population
+        </div>
+      </div>
+
+      <p class="body reveal" style="--d:7;margin-top:22px;font-size:27px">
+        Repeat until <span class="mono" style="color:var(--acc)">maxPrograms</span> is spent.
+        The loop is the algorithm; the model is just one component of it.
+      </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 5 — THE SEED PROGRAM
+       ============================================================ -->
+  <section class="slide" data-label="The seed">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad">
+      <div class="eyebrow reveal" style="--d:0">04 — Generation zero</div>
+      <h2 class="reveal" style="--d:1;margin-top:26px">You start it deliberately weak</h2>
+
+      <div class="body-block">
+      <div style="display:flex;gap:56px;align-items:flex-start">
+        <div style="flex:1 1 0;min-width:0">
+          <div class="code-cap reveal" style="--d:2">tutorial2/initial_program.py <b>— the evolve block</b></div>
+          <div class="code reveal-s" style="--d:3"><span class="mk"># EVOLVE-BLOCK-START</span>
+<span class="cm"># Naive: first-fit by customer index, ignoring geometry.</span>
+routes = []
+route, load = [], <span class="nm">0</span>
+<span class="kw">for</span> c <span class="kw">in</span> <span class="fn">range</span>(<span class="nm">1</span>, n + <span class="nm">1</span>):
+    <span class="kw">if</span> load + demands[c] &gt; capacity:
+        routes.append(route)
+        route, load = [], <span class="nm">0</span>
+    route.append(c)
+    load += demands[c]
+<span class="kw">if</span> route:
+    routes.append(route)
+<span class="kw">return</span> routes
+<span class="mk"># EVOLVE-BLOCK-END</span></div>
+        </div>
+
+        <div style="flex:0 0 500px;display:flex;flex-direction:column;gap:26px;padding-top:52px">
+          <div class="card acc reveal" style="--d:4">
+            <div class="k">Seed score</div>
+            <div class="v hi">0.3833</div>
+            <div class="s">Below <span class="mono">0.50</span>, which is the nearest-neighbour reference. It is worse than the dumbest sensible baseline — on purpose.</div>
+          </div>
+          <div class="card reveal" style="--d:5">
+            <div class="k">Why weak on purpose</div>
+            <div class="s" style="margin-top:14px">A strong seed hands the search your assumptions. A weak, <i>feasible</i> seed proves the gain came from evolution, not from you.</div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 6 — THE EVOLVE-BLOCK CONTRACT
+       ============================================================ -->
+  <section class="slide" data-label="Evolve block">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad center">
+      <div class="eyebrow reveal" style="--d:0">05 — Scope</div>
+      <h2 class="reveal" style="--d:1;margin-top:32px;max-width:1480px">
+        Two markers decide<br>what the model may touch
+      </h2>
+
+      <ul class="bullets reveal" style="--d:2;margin-top:62px">
+        <li>
+          <span class="idx">1</span>
+          <span class="txt">Everything outside the markers is <b>frozen</b>.
+            <small>The <span class="mono">solve(instance)</span> signature, the I/O contract, the test harness — the model cannot rewrite the rules it is being graded against.</small></span>
+        </li>
+        <li>
+          <span class="idx">2</span>
+          <span class="txt">Missing markers are a hard <span class="mono" style="color:var(--ember)">400 INVALID_ARGUMENT</span>.
+            <small>Scope is not advisory. The API refuses a program it cannot bound.</small></span>
+        </li>
+        <li>
+          <span class="idx">3</span>
+          <span class="txt">Tight scope is the first lever on run quality.
+            <small>Freeze everything that must stay correct; evolve only the part where you genuinely do not know the answer.</small></span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 7 — THE EVALUATOR
+       ============================================================ -->
+  <section class="slide" data-label="The evaluator">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad">
+      <div class="eyebrow reveal" style="--d:0">06 — The contract</div>
+      <h2 class="reveal" style="--d:1;margin-top:26px">The evaluator is the whole contract</h2>
+
+      <div class="body-block">
+      <div style="display:flex;gap:56px;align-items:flex-start">
+        <div style="flex:1 1 0;min-width:0">
+          <div class="code-cap reveal" style="--d:2">tutorial2/evaluator.py <b>— 77 lines, deterministic</b></div>
+          <div class="code reveal-s" style="--d:3;font-size:24px"><span class="kw">for</span> inst <span class="kw">in</span> cvrp.INSTANCES:
+    routes = solve(copy.deepcopy(inst))
+
+    ok, reason = cvrp.feasible(routes, inst)
+    <span class="kw">if</span> <span class="kw">not</span> ok:                      <span class="cm"># hard gate</span>
+        <span class="kw">return</span> _penalty(reason, score=<span class="nm">-10000</span>)
+
+    cand = cvrp.total_distance(routes, inst[<span class="st">"coords"</span>])
+    ref  = cvrp.REF[inst[<span class="st">"name"</span>]]
+    <span class="cm"># non-saturating, strictly monotonic in distance</span>
+    s = ref / (ref + cand)
+
+<span class="kw">return</span> {<span class="st">"scores"</span>: {<span class="st">"scores"</span>: [
+    {<span class="st">"metric"</span>: <span class="st">"score"</span>, <span class="st">"score"</span>: score}]}}</div>
+        </div>
+
+        <div style="flex:0 0 470px;display:flex;flex-direction:column;gap:24px;padding-top:50px">
+          <div class="card reveal" style="--d:4">
+            <div class="k">s = 0.50</div>
+            <div class="s" style="margin-top:12px">Exactly matches the nearest-neighbour reference.</div>
+          </div>
+          <div class="card acc reveal" style="--d:5">
+            <div class="k">s &gt; 0.50</div>
+            <div class="s" style="margin-top:12px">Shorter routes than the reference. Approaches 1.0 as distance approaches 0 — it never flattens out.</div>
+          </div>
+          <div class="card reveal" style="--d:6">
+            <div class="k">Why not ref / cand</div>
+            <div class="s" style="margin-top:12px">That earlier form saturated at 1.0 and killed the gradient the moment a candidate beat the baseline.</div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 8 — WHY THE EVALUATOR MAKES SEARCH POSSIBLE
+       ============================================================ -->
+  <section class="slide" data-label="Scoring rules">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad center">
+      <div class="eyebrow reveal" style="--d:0">07 — Why it works at all</div>
+      <h2 class="reveal" style="--d:1;margin-top:32px;max-width:1520px">
+        Search needs a <em>gradient</em>,<br>not a verdict
+      </h2>
+
+      <ul class="bullets reveal" style="--d:2;margin-top:58px">
+        <li>
+          <span class="idx">&#8593;</span>
+          <span class="txt">Everything is <b>maximized</b>.
+            <small>For latency, error, cost — submit the negated value. There is no "minimize" mode.</small></span>
+        </li>
+        <li>
+          <span class="idx">&#189;</span>
+          <span class="txt">Partial credit beats pass/fail.
+            <small>Return <span class="mono">0.8</span> for "4 of 5 tests". Returning <span class="mono">None</span> makes AlphaEvolve discard the program entirely — you lose the datapoint.</small></span>
+        </li>
+        <li>
+          <span class="idx">&#10005;</span>
+          <span class="txt">Punish cheating hard.
+            <small>Infeasible routes score <span class="mono" style="color:var(--ember)">-10000</span>; a program that will not import scores <span class="mono" style="color:var(--ember)">-100000</span>. The feasibility gate is what stops reward hacking.</small></span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 9 — PROGRAM DATABASE / EVOLUTION STRATEGY
+       ============================================================ -->
+  <section class="slide" data-label="Program database">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad">
+      <div class="eyebrow reveal" style="--d:0">08 — Population</div>
+      <h2 class="reveal" style="--d:1;margin-top:26px">It is a population, not a chain</h2>
+
+      <div class="body-block">
+      <p class="lede reveal" style="--d:2;font-size:33px;max-width:1560px">
+        Greedy hill-climbing on the incumbent gets stuck. The program database keeps
+        <b>diversity alive</b> so the search can leave a local optimum.
+      </p>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:72px">
+        <div class="card reveal-s" style="--d:3">
+          <h3 style="color:var(--acc)">Parent sampling</h3>
+          <div class="s" style="font-size:25px;margin-top:16px">Each candidate records its
+            <span class="mono">parentPrograms</span>. Parents are drawn from across the population — in the CVRP run,
+            several children were bred off the <b style="color:var(--fg)">original seed</b> long after better programs existed.</div>
+        </div>
+        <div class="card reveal-s" style="--d:4">
+          <h3 style="color:var(--acc)">MAP-Elites diversity</h3>
+          <div class="s" style="font-size:25px;margin-top:16px">Programs are kept per behavioural niche, not just per score, so a clumsy idea with a novel structure is not immediately deleted by a polished one.</div>
+        </div>
+        <div class="card reveal-s" style="--d:5">
+          <h3 style="color:var(--acc)">Pareto sampling</h3>
+          <div class="s" style="font-size:25px;margin-top:16px">Multi-metric runs sample the Pareto front — quality against runtime, say. With one scalar metric it must be off:
+            <span class="mono" style="color:var(--fg)">paretoSamplingProbability: 0.0</span>.</div>
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 10 — MUTATION + PROTOCOL
+       ============================================================ -->
+  <section class="slide" data-label="Mutation">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad">
+      <div class="eyebrow reveal" style="--d:0">09 — Mutation</div>
+      <h2 class="reveal" style="--d:1;margin-top:26px">Targeted diff, or full rewrite</h2>
+
+      <div class="body-block">
+      <div style="display:flex;gap:40px">
+        <div class="card reveal-l" style="--d:2;flex:1">
+          <h3>Diff-based edit</h3>
+          <div class="s" style="font-size:26px;margin-top:16px">The model emits a patch against the evolve block. Cheap, local, preserves everything that already worked. This is how you refine an incumbent.</div>
+        </div>
+        <div class="card acc reveal-l" style="--d:3;flex:1">
+          <h3 style="color:var(--acc)">Full rewrite</h3>
+          <div class="s" style="font-size:26px;margin-top:16px">The whole program goes into the prompt
+            (<span class="mono" style="color:var(--fg)">includeFullProgramInPrompt: true</span>) and comes back re-imagined. Expensive, but it is how you get a structural jump — like first-fit to Clarke-Wright.</div>
+        </div>
+      </div>
+
+      <div class="code-cap reveal" style="--d:4;margin-top:78px">The worker protocol <b>— run_cloud.py</b></div>
+      <div class="code reveal-s" style="--d:5;font-size:26px;line-height:1.7"><span class="kw">POST</span> :acquirePrograms            <span class="cm"># candidates, each with a lockToken</span>
+     score_program(path)          <span class="cm"># YOUR evaluator, YOUR machine</span>
+<span class="kw">POST</span> :submitProgramsEvaluations   <span class="cm"># exactly ONE submission per call</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 11 — THE CHAMPION
+       ============================================================ -->
+  <section class="slide" data-label="The champion">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad">
+      <div class="eyebrow reveal" style="--d:0">10 — What came out</div>
+      <h2 class="reveal" style="--d:1;margin-top:26px">Five lines in. A metaheuristic out.</h2>
+
+      <div class="body-block">
+      <div style="display:flex;gap:36px;align-items:center">
+        <div class="card reveal-l" style="--d:2;flex:0 0 400px">
+          <div class="k">Seed</div>
+          <div class="v" style="font-size:46px">5 lines</div>
+          <div class="s">First-fit by customer index. Geometry ignored entirely.</div>
+        </div>
+
+        <div class="reveal" style="--d:3;flex:0 0 96px;text-align:center;color:var(--acc);font-family:var(--f-mono);font-size:44px">&#8594;</div>
+
+        <div class="card acc reveal-l" style="--d:4;flex:1">
+          <div class="k">Champion &mdash; ~200 lines, no human author</div>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:22px">
+            <span class="badge" style="font-size:22px;border-color:var(--panel-line)"><b>Clarke-Wright savings</b></span>
+            <span class="badge" style="font-size:22px;border-color:var(--panel-line)">multi-start over <b>7 &lambda;</b></span>
+            <span class="badge" style="font-size:22px;border-color:var(--panel-line)">intra-route <b>2-opt</b></span>
+            <span class="badge" style="font-size:22px;border-color:var(--panel-line)"><b>relocate</b></span>
+            <span class="badge" style="font-size:22px;border-color:var(--panel-line)"><b>2-opt*</b></span>
+            <span class="badge" style="font-size:22px;border-color:var(--panel-line)"><b>swap</b></span>
+          </div>
+          <div class="s" style="font-size:26px;margin-top:24px">A parameterized savings construction, then an inter-route local-search loop. Textbook-quality — roughly what a good OR engineer produces in two to four weeks.</div>
+        </div>
+      </div>
+
+      <p class="body reveal" style="--d:5;margin-top:70px;font-size:31px;max-width:1560px">
+        Score climbed <span class="num" style="color:var(--fg)">0.3833</span>
+        <span style="color:var(--acc)">&#8594;</span>
+        <span class="num" style="color:var(--acc);font-weight:700">0.5378</span>
+        in <b style="color:var(--fg)">six candidates</b>. Nobody typed a line of it.
+      </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 12 — RESULTS
+       ============================================================ -->
+  <section class="slide" data-label="Results">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad">
+      <div class="eyebrow reveal" style="--d:0">11 — Results</div>
+      <h2 class="reveal" style="--d:1;margin-top:26px">Measured against Google's own solver</h2>
+
+      <div class="body-block">
+      <div class="reveal" style="--d:2">
+        <table class="rt">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Total distance &middot; 5 instances</th>
+              <th>Wall clock</th>
+              <th>vs OR-Tools</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="dim">
+              <td>Naive seed</td><td class="n">5264.4</td><td class="n">0.77 ms</td><td class="n">+94.2%</td>
+            </tr>
+            <tr>
+              <td>OR-Tools routing solver</td><td class="n">2710.4</td><td class="n">10,000 ms</td><td class="n">baseline</td>
+            </tr>
+            <tr class="win">
+              <td>AlphaEvolve heuristic</td><td class="n">2707.1</td><td class="n">14.75 ms</td><td class="n">&minus;0.12%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;gap:30px;margin-top:56px">
+        <div class="card reveal" style="--d:3;flex:1">
+          <div class="k">Per instance, N = 10&ndash;25</div>
+          <div class="v hi" style="font-size:44px">wins 2 &middot; ties 2 &middot; loses 1</div>
+        </div>
+        <div class="card reveal" style="--d:4;flex:1">
+          <div class="k">tutorial1 &mdash; subset-sum</div>
+          <div class="v"><span style="color:var(--fg-faint)">0.2767</span> <span style="color:var(--acc)">&#8594;</span> <span class="hi">0.9767</span></div>
+          <div class="s">The first candidate found an exact dynamic program.</div>
+        </div>
+      </div>
+
+      <p class="body reveal" style="--d:5;margin-top:38px;font-size:25px;color:var(--fg-faint)">
+        OR-Tools ran on a configured 2 s / instance budget, not its time-to-converge. The defensible claim is
+        <i>near-solver quality at sub-solver latency</i> &mdash; not a speed-up factor.
+      </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 13 — TELEMETRY / COST
+       ============================================================ -->
+  <section class="slide" data-label="Telemetry">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad">
+      <div class="eyebrow reveal" style="--d:0">12 — Telemetry</div>
+      <h2 class="reveal" style="--d:1;margin-top:26px">What one real run actually cost</h2>
+
+      <div class="body-block">
+      <div style="display:flex;gap:70px;align-items:flex-start">
+        <div style="flex:1;--d:2" class="reveal-l">
+          <div class="code-cap" style="margin-bottom:22px">tutorial2/run_results.json <b>— CVRP</b></div>
+          <div class="kv"><span class="k">Model</span><span class="v">gemini-3.5-flash</span></div>
+          <div class="kv"><span class="k">Candidates evaluated</span><span class="v">6</span></div>
+          <div class="kv"><span class="k">Input tokens</span><span class="v">10,533</span></div>
+          <div class="kv"><span class="k">Output tokens</span><span class="v">86,946</span></div>
+          <div class="kv"><span class="k">Wall clock to best</span><span class="v">265 s</span></div>
+          <div class="kv" style="border-bottom:0"><span class="k">Seed &#8594; best score</span><span class="v hi">0.3833 &#8594; 0.5378</span></div>
+        </div>
+
+        <div style="flex:1;--d:4" class="reveal-l">
+          <div class="code-cap" style="margin-bottom:22px">tutorial1/run_results.json <b>— subset-sum</b></div>
+          <div class="kv"><span class="k">Model</span><span class="v">gemini-3.5-flash</span></div>
+          <div class="kv"><span class="k">Candidates evaluated</span><span class="v">6</span></div>
+          <div class="kv"><span class="k">Input tokens</span><span class="v">11,557</span></div>
+          <div class="kv"><span class="k">Output tokens</span><span class="v">76,929</span></div>
+          <div class="kv"><span class="k">Wall clock to best</span><span class="v">243 s</span></div>
+          <div class="kv" style="border-bottom:0"><span class="k">Seed &#8594; best score</span><span class="v hi">0.2767 &#8594; 0.9767</span></div>
+        </div>
+      </div>
+
+      <div class="card acc reveal" style="--d:6;margin-top:40px;flex:none">
+        <div class="s" style="font-size:29px;color:var(--fg);line-height:1.42">
+          <b>97,479 tokens</b> for the whole CVRP evolution. Compute is a rounding error &mdash;
+          even a 1000&times; larger search is tens to hundreds of dollars. The real cost is the engineer-weeks
+          spent writing the evaluator.
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 14 — DATA RESIDENCY
+       ============================================================ -->
+  <section class="slide" data-label="Data residency">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad center">
+      <div class="eyebrow reveal" style="--d:0">13 — A structural property</div>
+
+      <div class="statement reveal" style="--d:1;margin-top:44px;font-size:88px">
+        Code goes out.<br><span class="hi">Scores come back.</span><br>Data never leaves.
+      </div>
+
+      <div class="rule" style="--d:3;margin:52px 0 46px;width:1100px"></div>
+
+      <div style="display:flex;gap:30px">
+        <div class="card reveal" style="--d:4;flex:1">
+          <div class="k">Leaves your network</div>
+          <div class="s" style="font-size:27px;margin-top:14px;color:var(--fg)">Candidate source code. A metric name. A float.</div>
+        </div>
+        <div class="card acc reveal" style="--d:5;flex:1">
+          <div class="k">Never leaves your network</div>
+          <div class="s" style="font-size:27px;margin-top:14px;color:var(--fg)">The instances, the orders, the customers. <span class="mono">evaluator.py</span> runs entirely on your side of the boundary.</div>
+        </div>
+      </div>
+
+      <p class="body reveal" style="--d:6;margin-top:44px;font-size:26px;color:var(--fg-faint)">
+        This is not a policy promise &mdash; it falls out of the architecture.
+        <span class="mono">acquirePrograms</span> &#8594; local <span class="mono">evaluator.py</span> &#8594; <span class="mono">submitProgramsEvaluations</span>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 15 — HONEST LIMITS
+       ============================================================ -->
+  <section class="slide" data-label="Limits">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad center">
+      <div class="eyebrow reveal" style="--d:0;color:var(--ember)">14 &mdash; What this does not show</div>
+      <h2 class="reveal" style="--d:1;margin-top:32px">Say the caveats first</h2>
+
+      <ul class="bullets reveal" style="--d:2;margin-top:56px">
+        <li>
+          <span class="idx" style="color:var(--ember);border-color:rgba(255,122,61,.35);background:rgba(255,122,61,.07)">1</span>
+          <span class="txt">The instances are toys.
+            <small><span class="mono">N = 10&ndash;25</span>. Real last-mile is 200&ndash;2000. The evolved heuristic is O(n&sup2;)&ndash;O(n&sup3;); it will not run in 15 ms at N = 1000. Scale is unproven.</small></span>
+        </li>
+        <li>
+          <span class="idx" style="color:var(--ember);border-color:rgba(255,122,61,.35);background:rgba(255,122,61,.07)">2</span>
+          <span class="txt">Six candidates is a demo, not a search.
+            <small>Production runs are 10&sup2;&ndash;10&#8308; candidates. And there is no held-out set &mdash; the same five instances both drive evolution and score it.</small></span>
+        </li>
+        <li>
+          <span class="idx" style="color:var(--ember);border-color:rgba(255,122,61,.35);background:rgba(255,122,61,.07)">3</span>
+          <span class="txt">Nothing new was invented.
+            <small>Clarke-Wright is from 1964. What happened here is <b>labour compression</b>, not novel mathematics. Claim the former; the latter will not survive scrutiny.</small></span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 16 — WHEN TO REACH FOR IT / CLOSING
+       ============================================================ -->
+  <section class="slide" data-label="Closing">
+    <span class="tick tl"></span><span class="tick br"></span>
+    <div class="pad center">
+      <div class="eyebrow reveal" style="--d:0">15 &mdash; When to reach for it</div>
+
+      <div style="display:flex;gap:34px;margin-top:46px">
+        <div class="card acc reveal-l" style="--d:1;flex:1">
+          <div class="k" style="color:var(--acc)">Reach for it when</div>
+          <div class="s" style="font-size:28px;margin-top:18px;color:var(--fg);line-height:1.45">
+            The problem is combinatorial and NP-hard, you already have code that is
+            <b>correct but suboptimal</b>, and &mdash; the real gate &mdash; you can write a
+            deterministic, machine-gradeable scorer for it.
+          </div>
+        </div>
+        <div class="card reveal-l" style="--d:2;flex:1">
+          <div class="k">Do not reach for it when</div>
+          <div class="s" style="font-size:28px;margin-top:18px;line-height:1.45">
+            You want general code generation, linting, refactors or style. It is a search
+            engine for better algorithms, not a coding assistant. No evaluator, no search.
+          </div>
+        </div>
+      </div>
+
+      <div class="rule" style="--d:3;margin:64px 0 50px;width:1260px"></div>
+
+      <div class="statement reveal" style="--d:4;font-size:82px;max-width:1620px">
+        You stop writing the algorithm.<br>
+        You write down <span class="hi">what "good" means</span>.
+      </div>
+
+      <p class="body reveal" style="--d:5;margin-top:44px;font-size:26px;color:var(--fg-faint)">
+        Reproduce every figure: <span class="mono">uv sync</span> &middot;
+        <span class="mono">cd tutorial2</span> &middot;
+        <span class="mono">uv run python -u run_cloud.py</span> &middot;
+        <span class="mono">uv run python server.py</span>
+      </p>
+    </div>
+  </section>
+
+  </main>
+
+  <!-- deck chrome: lives outside the stage, so clamp() is permitted here -->
+  <div class="chrome label" id="chromeLabel">Title</div>
+  <div class="chrome counter"><b id="cur">01</b> / <span id="tot">16</span></div>
+</div>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keyboard (arrows / space / pgup / pgdn / home / end),
+   wheel, touch-swipe, and hash deep-links.
+   =========================================== */
+class SlidePresentation {
+  constructor(){
+    this.stage   = document.getElementById('deckStage');
+    this.slides  = Array.from(this.stage.querySelectorAll('.slide'));
+    this.cur     = document.getElementById('cur');
+    this.tot     = document.getElementById('tot');
+    this.label   = document.getElementById('chromeLabel');
+    this.bar     = document.getElementById('progress');
+    this.i       = 0;
+    this.lock    = false;
+
+    this.tot.textContent = String(this.slides.length).padStart(2,'0');
+    this.setupStageScale();
+    this.setupKeyboardNav();
+    this.setupPointerNav();
+
+    const fromHash = parseInt((location.hash||'').replace('#','') ,10);
+    this.show(Number.isFinite(fromHash) ? fromHash-1 : 0);
+  }
+
+  /* Scale the whole 1920×1080 stage uniformly; letterbox as needed. */
+  setupStageScale(){
+    const scale = () => {
+      const f = Math.min(window.innerWidth/1920, window.innerHeight/1080);
+      const x = (window.innerWidth  - 1920*f)/2;
+      const y = (window.innerHeight - 1080*f)/2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+    };
+    scale();
+    window.addEventListener('resize', scale);
+  }
+
+  setupKeyboardNav(){
+    document.addEventListener('keydown', e => {
+      switch(e.key){
+        case 'ArrowRight': case 'ArrowDown': case ' ':
+        case 'PageDown': case 'Enter':
+          e.preventDefault(); this.next(); break;
+        case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace':
+          e.preventDefault(); this.prev(); break;
+        case 'Home': e.preventDefault(); this.show(0); break;
+        case 'End':  e.preventDefault(); this.show(this.slides.length-1); break;
+      }
+    });
+  }
+
+  setupPointerNav(){
+    // wheel, throttled so one gesture moves one slide
+    let wheelLock = false;
+    window.addEventListener('wheel', e => {
+      if (wheelLock || Math.abs(e.deltaY) < 18) return;
+      wheelLock = true;
+      (e.deltaY > 0 ? this.next() : this.prev());
+      setTimeout(()=>{ wheelLock = false; }, 620);
+    }, {passive:true});
+
+    // touch swipe
+    let x0 = null, y0 = null;
+    window.addEventListener('touchstart', e => {
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    }, {passive:true});
+    window.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      const dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) (dx < 0 ? this.next() : this.prev());
+      x0 = y0 = null;
+    }, {passive:true});
+  }
+
+  next(){ this.show(this.i + 1); }
+  prev(){ this.show(this.i - 1); }
+
+  show(n){
+    this.i = Math.max(0, Math.min(n, this.slides.length - 1));
+    this.slides.forEach((s, k) => {
+      const on = (k === this.i);
+      s.classList.toggle('active', on);
+      // .visible drives the staggered reveal animations
+      s.classList.toggle('visible', on);
+      s.setAttribute('aria-hidden', on ? 'false' : 'true');
+    });
+    this.cur.textContent  = String(this.i + 1).padStart(2,'0');
+    this.label.textContent = this.slides[this.i].dataset.label || '';
+    this.bar.style.width   = ((this.i + 1) / this.slides.length * 100) + '%';
+    history.replaceState(null, '', '#' + (this.i + 1));
+  }
+}
+new SlidePresentation();
+</script>
+</body>
+</html>

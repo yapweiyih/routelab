@@ -14,6 +14,7 @@ Why a server? OR-Tools + the Routes API key run in Python, not the browser.
 
 Run:  uv run python server.py     then open http://127.0.0.1:8000
 """
+
 import copy
 import json
 import math
@@ -32,7 +33,7 @@ from winner import load_winner
 HERE = os.path.dirname(__file__)
 PORT = 8000
 MAX_POINTS = 40
-DRIVE_MAX_POINTS = 25        # Routes API matrix limit is 625 elements (25x25)
+DRIVE_MAX_POINTS = 25  # Routes API matrix limit is 625 elements (25x25)
 ORTOOLS_TIME_S = 3
 
 LAT0, LNG0 = 1.3521, 103.8198
@@ -40,7 +41,7 @@ KX = 111.320 * math.cos(math.radians(LAT0))
 KY = 110.574
 
 MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
-ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+cROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
 ENV = {}
 with open(os.path.join(HERE, "..", ".env")) as f:
@@ -75,20 +76,29 @@ def build_instance(payload):
         latlngs.append((p["lat"], p["lng"]))
         coords.append(project(p["lat"], p["lng"]))
         demands.append(int(p.get("demand", 1)))
-    inst = {"name": "singapore", "coords": coords, "demands": demands,
-            "num_vehicles": int(payload.get("num_vehicles", 4)),
-            "capacity": int(payload.get("capacity", 10))}
+    inst = {
+        "name": "singapore",
+        "coords": coords,
+        "demands": demands,
+        "num_vehicles": int(payload.get("num_vehicles", 4)),
+        "capacity": int(payload.get("capacity", 10)),
+    }
     return inst, latlngs
 
 
 # ---------------- Google Routes API ----------------
 def _routes_post(url, body, field_mask):
     data = json.dumps(body).encode()
-    req = urllib.request.Request(url, data=data, method="POST", headers={
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": GMAPS_KEY,
-        "X-Goog-FieldMask": field_mask,
-    })
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": GMAPS_KEY,
+            "X-Goog-FieldMask": field_mask,
+        },
+    )
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode())
 
@@ -101,11 +111,17 @@ def driving_matrix(latlngs):
     """Full NxN driving distance (metres) + duration (seconds) matrices."""
     n = len(latlngs)
     pts = [_wp(a, b) for a, b in latlngs]
-    resp = _routes_post(MATRIX_URL,
-                        {"origins": pts, "destinations": pts,
-                         "travelMode": "DRIVE", "routingPreference": "TRAFFIC_UNAWARE"},
-                        "originIndex,destinationIndex,distanceMeters,duration,condition")
-    BIG = 10 ** 9
+    resp = _routes_post(
+        MATRIX_URL,
+        {
+            "origins": pts,
+            "destinations": pts,
+            "travelMode": "DRIVE",
+            "routingPreference": "TRAFFIC_UNAWARE",
+        },
+        "originIndex,destinationIndex,distanceMeters,duration,condition",
+    )
+    BIG = 10**9
     D = [[BIG] * n for _ in range(n)]
     T = [[BIG] * n for _ in range(n)]
     for el in resp:
@@ -128,7 +144,7 @@ def decode_polyline(enc):
             while True:
                 b = ord(enc[idx]) - 63
                 idx += 1
-                result |= (b & 0x1f) << shift
+                result |= (b & 0x1F) << shift
                 shift += 5
                 if b < 0x20:
                     break
@@ -143,13 +159,30 @@ def decode_polyline(enc):
 
 def road_polyline(ordered_latlngs):
     """Real road path (list of [lat,lng]) for a depot->stops->depot ordering."""
-    body = {"origin": {"location": {"latLng": {"latitude": ordered_latlngs[0][0],
-                                               "longitude": ordered_latlngs[0][1]}}},
-            "destination": {"location": {"latLng": {"latitude": ordered_latlngs[-1][0],
-                                                    "longitude": ordered_latlngs[-1][1]}}},
-            "intermediates": [{"location": {"latLng": {"latitude": a, "longitude": b}}}
-                              for a, b in ordered_latlngs[1:-1]],
-            "travelMode": "DRIVE", "polylineEncoding": "ENCODED_POLYLINE"}
+    body = {
+        "origin": {
+            "location": {
+                "latLng": {
+                    "latitude": ordered_latlngs[0][0],
+                    "longitude": ordered_latlngs[0][1],
+                }
+            }
+        },
+        "destination": {
+            "location": {
+                "latLng": {
+                    "latitude": ordered_latlngs[-1][0],
+                    "longitude": ordered_latlngs[-1][1],
+                }
+            }
+        },
+        "intermediates": [
+            {"location": {"latLng": {"latitude": a, "longitude": b}}}
+            for a, b in ordered_latlngs[1:-1]
+        ],
+        "travelMode": "DRIVE",
+        "polylineEncoding": "ENCODED_POLYLINE",
+    }
     resp = _routes_post(ROUTES_URL, body, "routes.polyline.encodedPolyline")
     return decode_polyline(resp["routes"][0]["polyline"]["encodedPolyline"])
 
@@ -171,7 +204,9 @@ def _matrix_len(routes, M):
     for r in routes:
         if not r:
             continue
-        tot += M[0][r[0]] + sum(M[r[i]][r[i + 1]] for i in range(len(r) - 1)) + M[r[-1]][0]
+        tot += (
+            M[0][r[0]] + sum(M[r[i]][r[i + 1]] for i in range(len(r) - 1)) + M[r[-1]][0]
+        )
     return tot
 
 
@@ -212,7 +247,9 @@ def solve_all(inst, latlngs, mode):
             dist_km = round(_matrix_len(routes, D) / 1000, 2)
             dur_min = round(_matrix_len(routes, T) / 60, 1)
         else:
-            dist_km = round(cvrp.total_distance(routes, inst["coords"]), 2) if ok else None
+            dist_km = (
+                round(cvrp.total_distance(routes, inst["coords"]), 2) if ok else None
+            )
             dur_min = None
         # per-vehicle detail (aligned with `paths`, i.e. non-empty routes in order)
         info = []
@@ -226,10 +263,17 @@ def solve_all(inst, latlngs, mode):
                 else:
                     rkm = round(cvrp.total_distance([r], inst["coords"]), 2)
                 info.append({"load": load, "stops": len(r), "distance_km": rkm})
-        return {"routes": routes, "distance_km": dist_km, "duration_min": dur_min,
-                "runtime_ms": round(rt, 2), "feasible": ok, "reason": reason,
-                "vehicles": len([r for r in routes if r]), "paths": paths,
-                "routes_info": info}
+        return {
+            "routes": routes,
+            "distance_km": dist_km,
+            "duration_min": dur_min,
+            "runtime_ms": round(rt, 2),
+            "feasible": ok,
+            "reason": reason,
+            "vehicles": len([r for r in routes if r]),
+            "paths": paths,
+            "routes_info": info,
+        }
 
     out = {}
     r, rt, ok, reason = _plan(initial_program.solve, inst)
@@ -240,8 +284,12 @@ def solve_all(inst, latlngs, mode):
     t0 = time.perf_counter()
     ort = baseline_ortools.solve_instance(inst, time_limit_s=ORTOOLS_TIME_S, dmatrix=D)
     ort_rt = (time.perf_counter() - t0) * 1000
-    out["ortools"] = assemble(ort["routes"], ort_rt, ort["feasible"],
-                              "ok" if ort["feasible"] else "no solution")
+    out["ortools"] = assemble(
+        ort["routes"],
+        ort_rt,
+        ort["feasible"],
+        "ok" if ort["feasible"] else "no solution",
+    )
     return out, (mode, warning)
 
 
@@ -283,11 +331,23 @@ class Handler(BaseHTTPRequestHandler):
             mode = payload.get("mode", "driving")
             inst, latlngs = build_instance(payload)
             methods, (used_mode, warning) = solve_all(inst, latlngs, mode)
-            return self._send(200, json.dumps({
-                "methods": methods,
-                "mode": used_mode, "warning": warning,
-                "meta": {"model": AE_META.get("model", "gemini-3.5-flash"), "label": AE_LABEL,
-                         "N": len(pts), "K": inst["num_vehicles"], "Q": inst["capacity"]}}))
+            return self._send(
+                200,
+                json.dumps(
+                    {
+                        "methods": methods,
+                        "mode": used_mode,
+                        "warning": warning,
+                        "meta": {
+                            "model": AE_META.get("model", "gemini-3.5-flash"),
+                            "label": AE_LABEL,
+                            "N": len(pts),
+                            "K": inst["num_vehicles"],
+                            "Q": inst["capacity"],
+                        },
+                    }
+                ),
+            )
         except Exception as e:
             return self._send(500, json.dumps({"error": str(e)}))
 

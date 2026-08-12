@@ -16,6 +16,7 @@ Instance schema (a plain dict, passed into solve(instance)):
 Route format returned by solve(): a list of routes, each a list of customer indices
 (1..N). The depot (0) is implied at the start and end of every route.
 """
+
 import math
 import random
 
@@ -64,7 +65,9 @@ def nearest_neighbor_routes(inst):
             load += demands[nxt]
             unserved.discard(nxt)
             cur = nxt
-        if not route:  # safety: nothing fit (shouldn't happen given feasibility asserts)
+        if (
+            not route
+        ):  # safety: nothing fit (shouldn't happen given feasibility asserts)
             break
         routes.append(route)
     # any leftover customers get appended to existing routes ignoring capacity is wrong;
@@ -122,22 +125,34 @@ def _gen():
         if sum(demands) > budget:
             scale = budget / sum(demands)
             demands = [0] + [max(1, int(d * scale)) for d in demands[1:]]
-        inst = {"name": f"vrp-{i:02d}", "coords": coords, "demands": demands,
-                "num_vehicles": k, "capacity": q}
+        inst = {
+            "name": f"vrp-{i:02d}",
+            "coords": coords,
+            "demands": demands,
+            "num_vehicles": k,
+            "capacity": q,
+        }
         # feasibility guarantees so the seed itself always scores without penalty
         assert max(demands) <= q, f"{inst['name']}: a demand exceeds capacity"
-        assert sum(demands) <= k * q, f"{inst['name']}: total demand exceeds fleet capacity"
+        assert (
+            sum(demands) <= k * q
+        ), f"{inst['name']}: total demand exceeds fleet capacity"
         instances.append(inst)
     return instances
 
 
 INSTANCES = _gen()
-REF = {inst["name"]: total_distance(nearest_neighbor_routes(inst), inst["coords"])
-       for inst in INSTANCES}
+print(f"INSTANCES={INSTANCES}")
+REF = {
+    inst["name"]: total_distance(nearest_neighbor_routes(inst), inst["coords"])
+    for inst in INSTANCES
+}
 
 
 if __name__ == "__main__":
     for inst in INSTANCES:
-        print(f"{inst['name']}: N={len(inst['coords'])-1} K={inst['num_vehicles']} "
-              f"Q={inst['capacity']} totalDemand={sum(inst['demands'])} "
-              f"NN_ref={REF[inst['name']]:.1f}")
+        print(
+            f"{inst['name']}: N={len(inst['coords'])-1} K={inst['num_vehicles']} "
+            f"Q={inst['capacity']} totalDemand={sum(inst['demands'])} "
+            f"NN_ref={REF[inst['name']]:.1f}"
+        )
