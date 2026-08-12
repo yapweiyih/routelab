@@ -6,34 +6,46 @@
 <title>Optimization Foundry — Business Case</title>
 
 <!-- ===========================================================
-     FONTS — Bricolage Grotesque (display), Newsreader (serif
-     lede/pull quotes), IBM Plex Mono (all chrome + numerals).
+     FONTS — Google Sans where installed, else Roboto (display),
+     Roboto (lede/pull quotes), Roboto Mono (chrome + numerals).
      =========================================================== -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300;1,6..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,300;1,400&family=Roboto+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 
 <style>
 /* ===========================================================
-   1. THEME TOKENS  —  "Route Ledger"
-   Warm bone graph paper, ink black, one savings-orange accent.
-   Change these six values to re-skin the entire deck.
+   1. THEME TOKENS  —  Google
+   White surfaces, Google grey ink, Google Blue as the working
+   accent. The other three brand colours are available for
+   categorical use (see --g-red / --g-yellow / --g-green).
+   Change these values to re-skin the entire deck.
    =========================================================== */
 :root{
-  --stage-bg:#14161A;          /* letterbox surround */
-  --bone:#F2EFE7;              /* paper */
-  --bone-deep:#E9E5D9;         /* raised panel */
-  --bone-line:rgba(20,22,26,.20);
-  --ink:#14161A;               /* type */
-  --ink-soft:#5A5B55;          /* labels, secondary */
-  --ink-mid:#33352F;           /* serif body */
-  --hot:#E2431F;               /* the one accent */
-  --hot-soft:rgba(226,67,31,.10);
-  --slide-bg:#F2EFE7;
+  --stage-bg:#E8EAED;          /* letterbox surround — grey 200 */
+  --bone:#FFFFFF;              /* surface */
+  --bone-deep:#F8F9FA;         /* raised panel — grey 50 */
+  --bone-line:#DADCE0;         /* hairline — grey 300 */
+  --ink:#202124;               /* type — grey 900 */
+  --ink-soft:#5F6368;          /* labels, secondary — grey 700 */
+  --ink-mid:#3C4043;           /* body — grey 800 */
+  --hot:#1967D2;               /* the working accent — blue 800 (blue 700 misses
+                                  AA on the grey-50 panels) */
+  --hot-soft:rgba(25,103,210,.10);
+  --slide-bg:#FFFFFF;
 
-  --f-display:'Bricolage Grotesque',sans-serif;
-  --f-serif:'Newsreader',Georgia,serif;
-  --f-mono:'IBM Plex Mono',monospace;
+  /* Google brand four, for categorical accents and charts */
+  --g-blue:#4285F4;
+  --g-red:#EA4335;
+  --g-yellow:#FBBC04;
+  --g-green:#34A853;
+
+  /* Google Sans is not on Google Fonts; it renders where installed
+     (Chrome on Google hardware, corp machines) and falls back to
+     Roboto, which is the same family's system sibling. */
+  --f-display:'Google Sans','Product Sans',Roboto,Arial,sans-serif;
+  --f-serif:Roboto,Arial,sans-serif;
+  --f-mono:'Roboto Mono','Google Sans Mono',monospace;
 
   --e:cubic-bezier(.16,1,.3,1);
 }
@@ -65,33 +77,37 @@ img,video,canvas,svg{max-width:100%;max-height:100%;}
 }
 
 /* ===========================================================
-   3. PAPER SUBSTRATE
-   Two-tier graph grid (24px minor / 120px major) plus a warm
-   vignette so the bone reads as lit paper, not flat fill.
+   3. SURFACE
+   Google surfaces are flat and quiet. The graph grid survives
+   only as a very faint 120px major rule for alignment texture;
+   the wash is a barely-there blue/green brand tint.
    =========================================================== */
 .slide{background:var(--bone);color:var(--ink);}
 .slide::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
   background-image:
-    linear-gradient(to right,rgba(20,22,26,.055) 1px,transparent 1px),
-    linear-gradient(to bottom,rgba(20,22,26,.055) 1px,transparent 1px),
-    linear-gradient(to right,rgba(20,22,26,.10) 1px,transparent 1px),
-    linear-gradient(to bottom,rgba(20,22,26,.10) 1px,transparent 1px);
+    linear-gradient(to right,rgba(32,33,36,.022) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(32,33,36,.022) 1px,transparent 1px),
+    linear-gradient(to right,rgba(32,33,36,.045) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(32,33,36,.045) 1px,transparent 1px);
   background-size:24px 24px,24px 24px,120px 120px,120px 120px;}
 .slide::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
   background:
-    radial-gradient(90% 70% at 72% 16%,rgba(226,67,31,.07),transparent 62%),
-    radial-gradient(70% 60% at 6% 96%,rgba(20,22,26,.07),transparent 60%);}
+    radial-gradient(90% 70% at 72% 16%,rgba(66,133,244,.06),transparent 62%),
+    radial-gradient(70% 60% at 6% 96%,rgba(52,168,83,.05),transparent 60%);}
 
 /* Dark inversion, used for the two statement slides */
 .slide.dark{background:var(--ink);color:var(--bone);}
 .slide.dark::before{background-image:
-    linear-gradient(to right,rgba(242,239,231,.05) 1px,transparent 1px),
-    linear-gradient(to bottom,rgba(242,239,231,.05) 1px,transparent 1px),
-    linear-gradient(to right,rgba(242,239,231,.09) 1px,transparent 1px),
-    linear-gradient(to bottom,rgba(242,239,231,.09) 1px,transparent 1px);}
+    linear-gradient(to right,rgba(232,234,237,.05) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(232,234,237,.05) 1px,transparent 1px),
+    linear-gradient(to right,rgba(232,234,237,.09) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(232,234,237,.09) 1px,transparent 1px);}
 .slide.dark::after{background:
-    radial-gradient(80% 70% at 78% 20%,rgba(226,67,31,.20),transparent 60%),
-    radial-gradient(70% 60% at 10% 92%,rgba(226,67,31,.08),transparent 62%);}
+    radial-gradient(80% 70% at 78% 20%,rgba(138,180,248,.18),transparent 60%),
+    radial-gradient(70% 60% at 10% 92%,rgba(52,168,83,.10),transparent 62%);}
+/* On grey-900 the blue-700 accent goes muddy; the statement slides swap it
+   for blue-300, Google's dark-surface blue. */
+.slide.dark{--hot:#8AB4F8;--hot-soft:rgba(138,180,248,.14);}
 
 /* ===========================================================
    4. FRAME + CHROME RAIL
@@ -107,7 +123,7 @@ img,video,canvas,svg{max-width:100%;max-height:100%;}
 .chrome .mark b{color:var(--hot);font-weight:600;}
 .chrome .right{display:flex;gap:36px;align-items:center;}
 .chrome .num{color:var(--ink);}
-.dark .chrome{color:rgba(242,239,231,.55);border-bottom-color:rgba(242,239,231,.4);}
+.dark .chrome{color:rgba(232,234,237,.55);border-bottom-color:rgba(232,234,237,.4);}
 .dark .chrome .mark,.dark .chrome .num{color:var(--bone);}
 
 .body{flex:1 1 auto;min-height:0;padding-top:50px;display:flex;flex-direction:column;}
@@ -134,11 +150,11 @@ h2.sm{font-size:62px;}
 
 .lede{font-family:var(--f-serif);font-weight:300;font-size:31px;line-height:1.52;color:var(--ink-mid);max-width:1260px;}
 .lede b{font-family:var(--f-display);font-weight:700;font-size:28px;color:var(--ink);}
-.dark .lede{color:rgba(242,239,231,.82);}
+.dark .lede{color:rgba(232,234,237,.82);}
 .dark .lede b{color:var(--bone);}
 
 .mono-note{font-family:var(--f-mono);font-size:18px;letter-spacing:.06em;color:var(--ink-soft);line-height:1.6;}
-.dark .mono-note{color:rgba(242,239,231,.55);}
+.dark .mono-note{color:rgba(232,234,237,.55);}
 
 .rule{height:2px;background:var(--ink);}
 .hair{height:1px;background:var(--bone-line);}
@@ -162,12 +178,12 @@ h2.sm{font-size:62px;}
    the evolved tour drawing itself over the top.
    =========================================================== */
 .route{position:absolute;top:0;right:0;width:1000px;height:1080px;z-index:1;}
-.route path.ghost{fill:none;stroke:#14161A;stroke-opacity:.16;stroke-width:2;stroke-dasharray:7 9;}
+.route path.ghost{fill:none;stroke:#202124;stroke-opacity:.16;stroke-width:2;stroke-dasharray:7 9;}
 .route path.live{fill:none;stroke:var(--hot);stroke-width:4.5;stroke-linejoin:round;stroke-linecap:round;
   stroke-dasharray:4200;stroke-dashoffset:4200;}
 .slide.visible .route path.live{animation:draw 2.6s cubic-bezier(.5,0,.2,1) both .5s;}
 @keyframes draw{to{stroke-dashoffset:0}}
-.route circle.stop{fill:var(--bone);stroke:#14161A;stroke-width:3;}
+.route circle.stop{fill:var(--bone);stroke:#202124;stroke-width:3;}
 .route circle.depot{fill:var(--hot);stroke:none;}
 .route .pop{opacity:0;}
 .slide.visible .route .pop{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both;}
@@ -175,7 +191,7 @@ h2.sm{font-size:62px;}
 
 /* Bottom fade keeps the figure from fighting the ledger strip */
 .fade-b{position:absolute;left:0;right:0;bottom:0;height:290px;z-index:2;pointer-events:none;
-  background:linear-gradient(to bottom,rgba(242,239,231,0) 0%,rgba(242,239,231,.86) 55%,rgba(242,239,231,1) 100%);}
+  background:linear-gradient(to bottom,rgba(255,255,255,0) 0%,rgba(255,255,255,.86) 55%,rgba(255,255,255,1) 100%);}
 
 .title-lede{font-family:var(--f-serif);font-weight:300;font-size:30px;line-height:1.52;
   color:var(--ink-mid);width:740px;}
@@ -192,10 +208,10 @@ h2.sm{font-size:62px;}
 .ledger .v{margin-top:9px;font-family:var(--f-display);font-weight:700;font-size:50px;line-height:1;
   letter-spacing:-.035em;color:var(--ink);}
 .ledger .v.hot{color:var(--hot);}
-.dark .ledger{border-top-color:rgba(242,239,231,.4);}
-.dark .ledger .k{color:rgba(242,239,231,.55);}
+.dark .ledger{border-top-color:rgba(232,234,237,.4);}
+.dark .ledger .k{color:rgba(232,234,237,.55);}
 .dark .ledger .v{color:var(--bone);}
-.dark .ledger>div+div::before{background:rgba(242,239,231,.22);}
+.dark .ledger>div+div::before{background:rgba(232,234,237,.22);}
 
 /* ===========================================================
    9. CARD GRID
@@ -270,7 +286,7 @@ h2.sm{font-size:62px;}
 .chain .step .t{margin-top:10px;font-family:var(--f-display);font-weight:700;font-size:25px;line-height:1.12;letter-spacing:-.02em;}
 .chain .step .s{margin-top:9px;font-family:var(--f-mono);font-size:17px;line-height:1.42;color:var(--ink-soft);}
 .chain .step.last{border-top-color:var(--hot);background:var(--hot);}
-.chain .step.last .k{color:rgba(242,239,231,.75);}
+.chain .step.last .k{color:#FFFFFF;}   /* on the filled blue step, 75% grey misses AA at 14px */
 .chain .step.last .t,.chain .step.last .s{color:var(--bone);}
 
 /* ===========================================================
@@ -303,6 +319,13 @@ h2.sm{font-size:62px;}
 .phases{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;}
 .phase{background:var(--bone-deep);border:1px solid var(--bone-line);border-top:4px solid var(--ink);
   padding:24px 24px 26px;display:flex;flex-direction:column;}
+/* The four phases are a genuine categorical set, so they carry the Google
+   four. Cards deliberately do NOT — there, colour marks the one .hot card,
+   and tinting every card would flatten that emphasis. */
+.phases>.phase:nth-child(1){border-top-color:var(--g-blue);}
+.phases>.phase:nth-child(2){border-top-color:var(--g-red);}
+.phases>.phase:nth-child(3){border-top-color:var(--g-yellow);}
+.phases>.phase:nth-child(4){border-top-color:var(--g-green);}
 .phase .p{font-family:var(--f-mono);font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--hot);}
 .phase h3{margin-top:11px;font-family:var(--f-display);font-weight:700;font-size:30px;letter-spacing:-.02em;color:var(--ink);}
 .phase .cost{margin-top:7px;font-family:var(--f-mono);font-size:17px;color:var(--ink-soft);}
@@ -323,7 +346,7 @@ h2.sm{font-size:62px;}
 .res-box.customer .k{color:var(--hot);}
 .res-box h3{margin-top:12px;font-family:var(--f-display);font-weight:700;font-size:31px;letter-spacing:-.02em;}
 .res-box p{margin-top:12px;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.42;color:var(--ink-soft);}
-.res-box code{font-family:var(--f-mono);font-size:19px;color:var(--ink);background:rgba(20,22,26,.06);padding:2px 7px;}
+.res-box code{font-family:var(--f-mono);font-size:19px;color:var(--ink);background:rgba(32,33,36,.06);padding:2px 7px;}
 .res-arrow{flex:0 0 230px;text-align:center;padding:0 12px;}
 .res-arrow .lab{font-family:var(--f-mono);font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:var(--hot);}
 .res-arrow .line{margin-top:12px;height:3px;background:var(--hot);position:relative;}
@@ -352,7 +375,7 @@ h2.sm{font-size:62px;}
   color:var(--bone);max-width:1500px;}
 .pull em{font-style:italic;color:var(--hot);}
 .pull-attr{margin-top:38px;font-family:var(--f-mono);font-size:19px;letter-spacing:.16em;
-  text-transform:uppercase;color:rgba(242,239,231,.55);}
+  text-transform:uppercase;color:rgba(232,234,237,.55);}
 
 .fill{margin-top:auto!important;margin-bottom:auto!important;}
 .fill-t{margin-top:auto!important;}
@@ -367,15 +390,15 @@ h2.sm{font-size:62px;}
 .two{display:grid;grid-template-columns:1.15fr 1fr;gap:70px;align-items:start;}
 .footnote{font-family:var(--f-mono);font-size:18px;line-height:1.5;color:var(--ink-soft);
   border-left:3px solid var(--hot);padding-left:20px;}
-.dark .footnote{color:rgba(242,239,231,.62);}
+.dark .footnote{color:rgba(232,234,237,.62);}
 
 /* ===========================================================
    19. DECK CHROME OUTSIDE THE STAGE
    =========================================================== */
 .deck-controls{left:auto;right:20px;bottom:16px;transform:none;opacity:.35;
   transition:opacity .25s ease;display:flex;align-items:center;gap:16px;
-  font-family:var(--f-mono);font-size:13px;letter-spacing:.18em;color:rgba(242,239,231,.5);
-  background:rgba(20,22,26,.7);padding:8px 16px;border:1px solid rgba(242,239,231,.16);}
+  font-family:var(--f-mono);font-size:13px;letter-spacing:.18em;color:rgba(232,234,237,.5);
+  background:rgba(32,33,36,.7);padding:8px 16px;border:1px solid rgba(232,234,237,.16);}
 .deck-controls:hover{opacity:1;}
 .deck-controls button{background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:2px 6px;}
 .deck-controls button:hover{color:var(--hot);}
@@ -385,11 +408,11 @@ h2.sm{font-size:62px;}
 /* Inline text editing affordance */
 .edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer;}
 .edit-toggle{position:fixed;top:16px;left:16px;z-index:10001;opacity:0;pointer-events:none;
-  transition:opacity .3s ease;background:var(--ink);color:var(--bone);border:1px solid rgba(242,239,231,.3);
+  transition:opacity .3s ease;background:var(--ink);color:var(--bone);border:1px solid rgba(232,234,237,.3);
   font-size:18px;line-height:1;padding:10px 12px;cursor:pointer;}
 .edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto;}
 .edit-toggle.active{background:var(--hot);}
-body.editing [contenteditable="true"]{outline:1px dashed rgba(226,67,31,.7);outline-offset:3px;}
+body.editing [contenteditable="true"]{outline:1px dashed rgba(25,103,210,.7);outline-offset:3px;}
 body.editing .deck-stage{cursor:text;}
 </style>
 </head>
@@ -952,7 +975,7 @@ body.editing .deck-stage{cursor:text;}
       <div class="ledger reveal" style="--d:5">
         <div><div class="k">Full CVRP evolution</div><div class="v">97,479 tok</div></div>
         <div><div class="k">A 1000× larger search</div><div class="v">$30–250</div></div>
-        <div><div class="k">Engineering the evaluator</div><div class="v" style="color:#E2431F">2–4 weeks</div></div>
+        <div><div class="k">Engineering the evaluator</div><div class="v" style="color:var(--hot)">2–4 weeks</div></div>
         <div><div class="k">Data plumbing</div><div class="v">the long pole</div></div>
       </div>
     </div>

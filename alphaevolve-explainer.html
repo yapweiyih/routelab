@@ -7,49 +7,60 @@
 
 <!-- ===========================================
      FONTS
-     Display : Cabinet Grotesk  (Fontshare)
-     Body    : Supreme          (Fontshare)
-     Mono    : JetBrains Mono   (Google Fonts)
+     Display : Google Sans (local) -> Roboto
+     Body    : Roboto            (Google Fonts)
+     Mono    : Roboto Mono       (Google Fonts)
      =========================================== -->
-<link rel="preconnect" href="https://api.fontshare.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@800,700,500&f[]=supreme@400,500,700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&family=Roboto+Mono:wght@400;500;700&display=swap">
 
 <style>
 /* ===========================================
    1. THEME TOKENS
    Change these to re-skin the entire deck.
-   Palette: "phosphor" — deep ink canvas, one
-   saturated acid-lime accent, ember for warnings.
+   Palette: Google — white surfaces, Google grey
+   ink, Google Blue as the working accent, and the
+   brand four for categorical use.
    =========================================== */
 :root{
   /* canvas */
-  --stage-bg:#070906;
-  --slide-bg:#0B0E0A;
-  --ink:#0B0E0A;
-  --ink-2:#11150F;
-  --panel:rgba(255,255,255,.035);
-  --panel-line:rgba(198,242,78,.16);
-  --hairline:rgba(255,255,255,.09);
+  --stage-bg:#E8EAED;              /* letterbox surround — grey 200 */
+  --slide-bg:#FFFFFF;
+  --ink:#FFFFFF;                   /* the stage base fill */
+  --ink-2:#F8F9FA;                 /* grey 50 */
+  --panel:#F8F9FA;
+  --panel-line:rgba(66,133,244,.30);
+  --hairline:#DADCE0;              /* grey 300 */
 
   /* type colours */
-  --fg:#F2F5EC;
-  --fg-dim:#98A392;
-  --fg-faint:#5E6A59;
+  --fg:#202124;                    /* grey 900 */
+  --fg-dim:#5F6368;                /* grey 700 */
+  /* Google grey 600 (#80868B) is only 3.49:1 on the grey-50 panels this deck
+     sets its 18-19px labels on, so the faintest step is nudged darker to
+     4.74:1 while staying visibly lighter than grey 700. */
+  --fg-faint:#6B7075;
 
-  /* the single saturated accent */
-  --acc:#C6F24E;
-  --acc-deep:#8FBE1F;
-  --acc-glow:rgba(198,242,78,.28);
+  /* the working accent — blue 800. Blue 700 is only 4.27:1 on the grey-50
+     panels this deck sets small mono labels on, which misses AA; blue 800
+     reaches 5.09:1 there and 5.37:1 on white. */
+  --acc:#1967D2;
+  --acc-deep:#174EA6;              /* blue 900 */
+  --acc-glow:rgba(66,133,244,.28);
   /* used sparingly, for caveats / negatives only */
-  --ember:#FF7A3D;
+  --ember:#C5221F;                 /* red 800 */
 
-  /* type */
-  --f-display:'Cabinet Grotesk','Cabinet Grotesk Variable',Georgia,serif;
-  --f-body:'Supreme','Supreme Variable',Helvetica,sans-serif;
-  --f-mono:'JetBrains Mono','SFMono-Regular',Menlo,monospace;
+  /* Google brand four, for categorical accents */
+  --g-blue:#4285F4;
+  --g-red:#EA4335;
+  --g-yellow:#FBBC04;
+  --g-green:#34A853;
+
+  /* type — Google Sans is not published on Google Fonts; it renders where
+     installed and otherwise falls back to Roboto, its system sibling. */
+  --f-display:'Google Sans','Product Sans',Roboto,Arial,sans-serif;
+  --f-body:Roboto,Arial,Helvetica,sans-serif;
+  --f-mono:'Roboto Mono','Google Sans Mono','SFMono-Regular',Menlo,monospace;
 
   /* motion */
   --ease:cubic-bezier(.16,1,.3,1);
@@ -193,32 +204,29 @@ svg {
 
 /* ===========================================
    3. ATMOSPHERE
-   Layered gradient wash + engineering grid +
-   SVG grain. Sits behind every slide.
+   Google surfaces are flat and clean. The washes
+   survive as a barely-there brand tint and the
+   grid as faint alignment texture; the film grain
+   is gone — on white it only reads as dirt.
    =========================================== */
 .deck-stage{
   background:
-    radial-gradient(1200px 780px at 84% -10%, rgba(198,242,78,.13) 0%, transparent 62%),
-    radial-gradient(980px 700px at 6% 108%, rgba(143,190,31,.10) 0%, transparent 60%),
-    radial-gradient(1500px 900px at 50% 50%, rgba(255,255,255,.022) 0%, transparent 70%),
+    radial-gradient(1200px 780px at 84% -10%, rgba(66,133,244,.07) 0%, transparent 62%),
+    radial-gradient(980px 700px at 6% 108%, rgba(52,168,83,.055) 0%, transparent 60%),
+    radial-gradient(1500px 900px at 50% 50%, rgba(251,188,4,.035) 0%, transparent 70%),
     var(--ink);
 }
 .deck-stage::before{
-  /* fine engineering grid, 80px major / 16px minor */
+  /* fine engineering grid, 320px major / 64px minor */
   content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
   background-image:
-    linear-gradient(rgba(198,242,78,.055) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(198,242,78,.055) 1px,transparent 1px),
-    linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);
+    linear-gradient(rgba(66,133,244,.07) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(66,133,244,.07) 1px,transparent 1px),
+    linear-gradient(rgba(32,33,36,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(32,33,36,.035) 1px,transparent 1px);
   background-size:320px 320px,320px 320px,64px 64px,64px 64px;
   mask-image:radial-gradient(1400px 900px at 50% 42%,#000 0%,rgba(0,0,0,.35) 68%,transparent 100%);
   -webkit-mask-image:radial-gradient(1400px 900px at 50% 42%,#000 0%,rgba(0,0,0,.35) 68%,transparent 100%);
-}
-.deck-stage::after{
-  /* film grain */
-  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E");
 }
 .slide{background:transparent}
 
@@ -241,7 +249,7 @@ svg {
 }
 
 /* corner registration marks — quiet technical texture */
-.tick{position:absolute;width:26px;height:26px;border:1px solid rgba(198,242,78,.30);z-index:3;pointer-events:none}
+.tick{position:absolute;width:26px;height:26px;border:1px solid rgba(66,133,244,.30);z-index:3;pointer-events:none}
 .tick.tl{top:52px;left:52px;border-right:0;border-bottom:0}
 .tick.br{bottom:52px;right:52px;border-left:0;border-top:0}
 
@@ -288,7 +296,7 @@ p.body{font-size:30px;line-height:1.5;color:var(--fg-dim)}
   font-family:var(--f-mono);font-size:20px;font-weight:700;color:var(--acc);
   border:1px solid var(--panel-line);border-radius:999px;
   width:52px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;
-  background:rgba(198,242,78,.06);margin-top:4px;
+  background:rgba(66,133,244,.06);margin-top:4px;
 }
 .bullets .txt{font-size:34px;line-height:1.42;color:var(--fg)}
 .bullets .txt small{display:block;font-size:26px;line-height:1.45;color:var(--fg-dim);margin-top:10px}
@@ -298,23 +306,25 @@ p.body{font-size:30px;line-height:1.5;color:var(--fg-dim)}
   background:var(--panel);border:1px solid var(--hairline);border-radius:18px;
   padding:34px 38px;position:relative;overflow:hidden;
 }
-.card.acc{border-color:var(--panel-line);background:rgba(198,242,78,.05)}
+.card.acc{border-color:var(--panel-line);background:rgba(66,133,244,.05)}
 .card .k{font-family:var(--f-mono);font-size:19px;letter-spacing:.20em;text-transform:uppercase;color:var(--fg-faint)}
 .card .v{font-family:var(--f-mono);font-size:56px;font-weight:700;color:var(--fg);margin-top:12px;letter-spacing:-.02em}
 .card .v.hi{color:var(--acc)}
 .card .s{font-size:23px;color:var(--fg-dim);margin-top:10px;line-height:1.35}
 
-/* --- code block --- */
+/* --- code block ---
+   Light surface to match the deck. Syntax colours are the darker end of
+   the Google ramp so they hold 4.5:1 on grey 50. */
 .code{
-  background:rgba(0,0,0,.46);border:1px solid var(--hairline);border-radius:16px;
-  font-family:var(--f-mono);font-size:25px;line-height:1.62;color:#DCE6CE;
+  background:var(--panel);border:1px solid var(--hairline);border-radius:16px;
+  font-family:var(--f-mono);font-size:25px;line-height:1.62;color:#202124;
   padding:30px 34px;white-space:pre;overflow:hidden;position:relative;
 }
-.code .cm{color:#63705C}
-.code .kw{color:var(--acc)}
-.code .st{color:#9BD0FF}
-.code .fn{color:#F2F5EC}
-.code .nm{color:#FFC98A}
+.code .cm{color:#80868B}            /* comments — grey 600 */
+.code .kw{color:#1967D2}            /* keywords — blue 800 */
+.code .st{color:#0B8043}            /* strings  — green 800 */
+.code .fn{color:#202124;font-weight:500}
+.code .nm{color:#B06000}            /* numbers  — amber 900 */
 .code .mk{color:var(--ember);font-weight:700}
 .code-cap{
   font-family:var(--f-mono);font-size:19px;letter-spacing:.18em;text-transform:uppercase;
@@ -325,10 +335,10 @@ p.body{font-size:30px;line-height:1.5;color:var(--fg-dim)}
 /* --- flow diagram (slide 4) --- */
 .flow{position:relative;display:flex;gap:40px;align-items:stretch}
 .node{
-  flex:1;background:rgba(255,255,255,.04);border:1px solid var(--hairline);
+  flex:1;background:#F8F9FA;border:1px solid var(--hairline);
   border-radius:18px;padding:30px 28px 32px;position:relative;
 }
-.node.hot{border-color:var(--acc);background:rgba(198,242,78,.09);box-shadow:0 0 0 1px var(--acc-glow),0 24px 60px rgba(198,242,78,.10)}
+.node.hot{border-color:var(--acc);background:rgba(66,133,244,.09);box-shadow:0 0 0 1px var(--acc-glow),0 24px 60px rgba(66,133,244,.10)}
 .node .step{font-family:var(--f-mono);font-size:18px;letter-spacing:.22em;color:var(--fg-faint)}
 .node .nm{font-family:var(--f-display);font-weight:700;font-size:34px;line-height:1.12;margin-top:14px;letter-spacing:-.01em}
 .node.hot .nm{color:var(--acc)}
@@ -348,7 +358,7 @@ table.rt th{
 table.rt th:first-child{text-align:left}
 table.rt td{
   padding:26px;font-size:31px;color:var(--fg-dim);text-align:right;
-  border-bottom:1px solid rgba(255,255,255,.05);
+  border-bottom:1px solid #E8EAED;
 }
 table.rt td:first-child{text-align:left;color:var(--fg);font-size:32px}
 table.rt td.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums;color:var(--fg)}
@@ -360,7 +370,7 @@ table.rt tr.dim td.n{color:var(--fg-faint)}
 
 /* --- key/value telemetry rows --- */
 .kv{display:flex;justify-content:space-between;align-items:baseline;
-  padding:15px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  padding:15px 0;border-bottom:1px solid #E8EAED}
 .kv .k{font-size:27px;color:var(--fg-dim)}
 .kv .v{font-family:var(--f-mono);font-size:29px;color:var(--fg);font-variant-numeric:tabular-nums}
 .kv .v.hi{color:var(--acc);font-weight:700}
@@ -373,7 +383,7 @@ table.rt tr.dim td.n{color:var(--fg-faint)}
 .badges{display:flex;gap:14px;flex-wrap:wrap}
 .badge{
   font-family:var(--f-mono);font-size:20px;letter-spacing:.10em;color:var(--fg-dim);
-  border:1px solid var(--hairline);border-radius:999px;padding:11px 22px;background:rgba(255,255,255,.03);
+  border:1px solid var(--hairline);border-radius:999px;padding:11px 22px;background:#F8F9FA;
 }
 .badge b{color:var(--acc);font-weight:500}
 
@@ -410,14 +420,14 @@ table.rt tr.dim td.n{color:var(--fg-faint)}
 .slide.visible .reveal-blur{opacity:1;filter:blur(0)}
 
 /* line-wipe rule used as a section divider */
-.rule{height:1px;background:linear-gradient(90deg,var(--acc),rgba(198,242,78,0));
+.rule{height:1px;background:linear-gradient(90deg,var(--acc),rgba(66,133,244,0));
   transform:scaleX(0);transform-origin:0 50%;
   transition:transform 1s var(--ease);transition-delay:calc(var(--d,0) * 95ms)}
 .slide.visible .rule{transform:scaleX(1)}
 
 /* slow accent pulse on the loop diagram's hot node */
-@keyframes breathe{0%,100%{box-shadow:0 0 0 1px var(--acc-glow),0 24px 60px rgba(198,242,78,.08)}
-                   50%{box-shadow:0 0 0 1px var(--acc-glow),0 24px 80px rgba(198,242,78,.24)}}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 1px var(--acc-glow),0 24px 60px rgba(66,133,244,.08)}
+                   50%{box-shadow:0 0 0 1px var(--acc-glow),0 24px 80px rgba(66,133,244,.24)}}
 .slide.visible .node.hot{animation:breathe 4.2s var(--ease) 1.2s infinite}
 
 @media (prefers-reduced-motion: reduce){
@@ -430,8 +440,10 @@ table.rt tr.dim td.n{color:var(--fg-faint)}
    clamp() is allowed here — it is not slide content.
    =========================================== */
 .chrome{
+  /* sits on the grey-200 surround, not on white — grey 600 would only reach
+     2.8:1 there, so this uses grey 700 */
   position:fixed;z-index:1000;font-family:var(--f-mono);
-  color:var(--fg-faint);pointer-events:none;user-select:none;
+  color:var(--fg-dim);pointer-events:none;user-select:none;
 }
 .chrome.counter{
   right:clamp(14px,2.2vw,34px);bottom:clamp(12px,2vw,28px);
@@ -569,8 +581,8 @@ table.rt tr.dim td.n{color:var(--fg-faint)}
       <div class="reveal" style="--d:6;position:relative;margin-top:26px;height:132px">
         <svg viewBox="0 0 1664 132" width="1664" height="132" style="position:absolute;left:0;top:0;max-width:none;max-height:none" aria-hidden="true">
           <path d="M1493 4 L1493 74 Q1493 96 1471 96 L193 96 Q171 96 171 74 L171 22"
-                fill="none" stroke="#8FBE1F" stroke-width="2" stroke-dasharray="9 8" opacity=".75"/>
-          <path d="M171 4 L163 26 L179 26 Z" fill="#C6F24E"/>
+                fill="none" stroke="#174EA6" stroke-width="2" stroke-dasharray="9 8" opacity=".75"/>
+          <path d="M171 4 L163 26 L179 26 Z" fill="#1967D2"/>
         </svg>
         <div style="position:absolute;left:50%;top:74px;transform:translateX(-50%);
                     background:var(--ink);padding:0 26px;font-family:var(--f-mono);
@@ -991,17 +1003,17 @@ route, load = [], <span class="nm">0</span>
 
       <ul class="bullets reveal" style="--d:2;margin-top:56px">
         <li>
-          <span class="idx" style="color:var(--ember);border-color:rgba(255,122,61,.35);background:rgba(255,122,61,.07)">1</span>
+          <span class="idx" style="color:var(--ember);border-color:rgba(234,67,53,.35);background:rgba(234,67,53,.07)">1</span>
           <span class="txt">The instances are toys.
             <small><span class="mono">N = 10&ndash;25</span>. Real last-mile is 200&ndash;2000. The evolved heuristic is O(n&sup2;)&ndash;O(n&sup3;); it will not run in 15 ms at N = 1000. Scale is unproven.</small></span>
         </li>
         <li>
-          <span class="idx" style="color:var(--ember);border-color:rgba(255,122,61,.35);background:rgba(255,122,61,.07)">2</span>
+          <span class="idx" style="color:var(--ember);border-color:rgba(234,67,53,.35);background:rgba(234,67,53,.07)">2</span>
           <span class="txt">Six candidates is a demo, not a search.
             <small>Production runs are 10&sup2;&ndash;10&#8308; candidates. And there is no held-out set &mdash; the same five instances both drive evolution and score it.</small></span>
         </li>
         <li>
-          <span class="idx" style="color:var(--ember);border-color:rgba(255,122,61,.35);background:rgba(255,122,61,.07)">3</span>
+          <span class="idx" style="color:var(--ember);border-color:rgba(234,67,53,.35);background:rgba(234,67,53,.07)">3</span>
           <span class="txt">Nothing new was invented.
             <small>Clarke-Wright is from 1964. What happened here is <b>labour compression</b>, not novel mathematics. Claim the former; the latter will not survive scrutiny.</small></span>
         </li>
