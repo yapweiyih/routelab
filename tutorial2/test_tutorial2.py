@@ -14,6 +14,7 @@ import cvrp
 import initial_program
 import evaluator
 import server
+import warehouse
 
 
 # ---------------- cvrp.py ----------------
@@ -86,3 +87,88 @@ def test_server_solve_all_straight():
         assert m["feasible"] is True
         assert m["distance_km"] > 0
         assert len(m["routes_info"]) == m["vehicles"] >= 1
+
+
+# ---------------- warehouse.py ----------------
+LAYOUT = warehouse.generate_layout(1)
+
+
+def _in_rack(layout, x, y, eps=0.0):
+    """True if (x, y) is strictly inside any rack rectangle (shrunk by eps)."""
+    return any(
+        r["x"] + eps < x < r["x"] + r["w"] - eps
+        and r["y"] + eps < y < r["y"] + r["h"] - eps
+        for r in layout["racks"]
+    )
+
+
+def _slot(layout, slot_id):
+    return next(s for s in layout["slots"] if s["id"] == slot_id)
+
+
+def test_warehouse_layout_deterministic():
+    assert warehouse.generate_layout(1) == LAYOUT          # same seed => same plan
+    assert warehouse.generate_layout(2) != LAYOUT          # different seed => new plan
+    a = warehouse.random_items(LAYOUT, 8, 42)
+    b = warehouse.random_items(LAYOUT, 8, 42)
+    assert a == b                                          # items are deterministic too
+    assert len({i["slot"] for i in a}) == 8                # distinct slots
+    assert all(1 <= i["units"] <= 3 for i in a)
+    with pytest.raises(ValueError):
+        warehouse.random_items(LAYOUT, len(LAYOUT["slots"]) + 1, 42)
+
+
+def test_warehouse_slots_are_on_walkable_floor():
+    sx, sy = LAYOUT["station"]
+    assert not _in_rack(LAYOUT, sx, sy)
+    for s in LAYOUT["slots"]:
+        assert not _in_rack(LAYOUT, s["x"], s["y"])        # never inside shelving
+        assert 0 <= s["x"] <= LAYOUT["width"]
+        assert 0 <= s["y"] <= LAYOUT["height"]
+
+
+def test_walk_matrix_symmetric_and_never_shorter_than_flying():
+    items = warehouse.random_items(LAYOUT, 12, 7)
+    pts = [tuple(LAYOUT["station"])] + [(i["x"], i["y"]) for i in items]
+    M = warehouse.walk_matrix(LAYOUT, pts)
+    for i in range(len(pts)):
+        assert M[i][i] == 0
+        for j in range(len(pts)):
+            assert M[i][j] == pytest.approx(M[j][i])
+            # walking around racks can never beat the straight line
+            assert M[i][j] >= cvrp.dist(pts[i], pts[j]) - 1e-9
+
+
+def test_walk_around_rack_is_strictly_longer():
+    a, b = _slot(LAYOUT, "A-01-L"), _slot(LAYOUT, "A-01-R")   # opposite faces, same bay
+    pts = [(a["x"], a["y"]), (b["x"], b["y"])]
+    M = warehouse.walk_matrix(LAYOUT, pts)
+    assert M[0][1] > cvrp.dist(pts[0], pts[1]) + 1.0          # forced around the rack
+
+
+def test_walk_path_matches_matrix_and_avoids_racks():
+    a = tuple(LAYOUT["station"])
+    b = (_slot(LAYOUT, "C-08-R")["x"], _slot(LAYOUT, "C-08-R")["y"])
+    path = warehouse.walk_path(LAYOUT, a, b)
+    assert path[0] == pytest.approx(list(a))
+    assert path[-1] == pytest.approx(list(b))
+    M = warehouse.walk_matrix(LAYOUT, [a, b])
+    assert warehouse.polyline_length(path) == pytest.approx(M[0][1], abs=LAYOUT["cell"])
+    # sample every segment densely: no part of the drawn line cuts through shelving
+    for p, q in zip(path, path[1:]):
+        steps = max(2, int(cvrp.dist(p, q) / 0.1))
+        for k in range(steps + 1):
+            t = k / steps
+            x, y = p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])
+            assert not _in_rack(LAYOUT, x, y)
+
+
+def test_route_polyline_is_a_clean_loop():
+    items = warehouse.random_items(LAYOUT, 6, 3)
+    pts = [tuple(LAYOUT["station"])] + [(i["x"], i["y"]) for i in items]
+    poly = warehouse.route_polyline(LAYOUT, pts, [1, 3, 5])
+    assert poly[0] == pytest.approx(list(pts[0]))          # leaves the station
+    assert poly[-1] == pytest.approx(list(pts[0]))         # and comes back to it
+    for p, q in zip(poly, poly[1:]):
+        assert cvrp.dist(p, q) > 1e-9                      # no duplicated vertices
+    assert warehouse.route_polyline(LAYOUT, pts, []) == [list(pts[0])]

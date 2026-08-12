@@ -142,7 +142,6 @@ def _gen():
 
 
 INSTANCES = _gen()
-print(f"INSTANCES={INSTANCES}")
 REF = {
     inst["name"]: total_distance(nearest_neighbor_routes(inst), inst["coords"])
     for inst in INSTANCES

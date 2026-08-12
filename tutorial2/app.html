@@ -90,15 +90,20 @@
   details.rules summary { cursor:pointer; font-weight:600; font-size:13px; color:#cbd5e1; }
   details.rules ul { margin:8px 0 2px; padding-left:18px; font-size:12.5px; color:#cbd5e1; }
   details.rules li { margin:4px 0; } details.rules b { color:#e2e8f0; }
-  #methodSel button { flex:1; font-weight:600; }
-  #methodSel button.active { background:#7c3aed; border-color:#7c3aed; }
+  #methodSel button, #whMethodSel button { flex:1; font-weight:600; }
+  #methodSel button.active, #whMethodSel button.active { background:#7c3aed; border-color:#7c3aed; }
   .banner { margin:10px 0 4px; padding:8px 10px; border-radius:9px; background:#2b1d52; border:1px solid #7c3aed;
     font-size:13px; font-weight:700; display:flex; align-items:center; gap:8px; }
   .legend .lg-title { font-size:12px; color:#94a3b8; margin:8px 0 4px; }
   .legend .veh { display:flex; align-items:center; gap:8px; font-size:12.5px; margin:3px 0; }
   .swatch { width:22px; height:5px; border-radius:3px; flex:0 0 auto; }
   .full { color:#f59e0b; }
-  @media (max-width:900px){ .cards,.scenes,.e-grid{ grid-template-columns:1fr; } .maplayout{ flex-direction:column; } #map{ height:60vh; } .panel{ width:auto; flex:auto; } }
+  /* ---- warehouse tab ---- */
+  #whFloor { flex:1; height:82vh; border-radius:14px; border:1px solid var(--line); background:#070b16; overflow:hidden; }
+  #whFloor svg { width:100%; height:100%; display:block; }
+  #whFloor .hit { cursor:pointer; }
+  #whFloor .hit:hover + .tick, #whFloor .item:hover { opacity:.65; }
+  @media (max-width:900px){ .cards,.scenes,.e-grid{ grid-template-columns:1fr; } .maplayout{ flex-direction:column; } #map,#whFloor{ height:60vh; } .panel{ width:auto; flex:auto; } }
 </style></head>
 <body>
 <header class="top">
@@ -106,6 +111,7 @@
   <nav class="tabs">
     <button data-tab="dash" class="active">📊 Dashboard</button>
     <button data-tab="map">🇸🇬 Live Map</button>
+    <button data-tab="wh">🏬 Warehouse</button>
   </nav>
 </header>
 
@@ -218,6 +224,62 @@
     <div class="hint">OR-Tools time-limited to 3s. Distances follow real roads when 🛣 is on.</div>
   </div>
   <div id="map"></div>
+</div></section>
+
+<!-- ================= WAREHOUSE TAB ================= -->
+<section id="tab-wh" class="tab"><div class="maplayout">
+  <div class="panel">
+    <h1>🏬 Warehouse order picking</h1>
+    <div class="muted">A stock picker walks the aisles to collect a pick list — same rules as the CVRP, on a real floor plan.</div>
+    <details class="rules">
+      <summary>ℹ️ How it works &amp; the rules</summary>
+      <ul>
+        <li>🔴 <b>Station (★)</b> = the picking station. Every trip starts and ends here (it's the depot).</li>
+        <li>⚪ <b>Items</b> = the pick list. The <b>number in each circle is that item's units</b> (its demand).</li>
+        <li><b>Capacity</b> = how many units the picker can carry in one trip.</li>
+        <li><b>Max trips</b> = how many times they may return to the station → max number of routes.</li>
+        <li><b>Rule:</b> each trip's units must sum to <b>≤ capacity</b> — that's why the list splits into trips.</li>
+        <li>🚶 The picker walks the <b>aisles around the rack blocks</b>, so distance is real walking
+            distance, not straight-line — every method is measured on that same walking matrix.</li>
+        <li>🌈 Each <b>colour = one trip</b> (not an algorithm).</li>
+        <li>✏️ <b>Edit:</b> click an item to drop it from the list, or click a faint empty slot to add one.</li>
+      </ul>
+    </details>
+    <div class="row">
+      <label>items <input type="number" id="whN" value="12" min="2" max="40"></label>
+      <label>capacity <input type="number" id="whCap" value="8" min="1" max="99"></label>
+      <label>max trips <input type="number" id="whTrips" value="5" min="1" max="12"></label>
+    </div>
+    <div class="row">
+      <label>units for a hand-added item <input type="number" id="whUnits" value="2" min="1" max="9"></label>
+    </div>
+    <div class="row">
+      <button id="whRand">🎲 Randomize warehouse</button>
+    </div>
+    <div class="row">
+      <button class="primary" id="whSolve">▶ Solve</button>
+      <button id="whClear">Clear</button>
+    </div>
+    <div id="whErr" class="err"></div>
+    <div id="whResults" style="display:none">
+      <div class="muted" style="margin-top:6px">Choose which algorithm to show on the floor:</div>
+      <div class="row seg" id="whMethodSel">
+        <button data-m="naive">🐌 Naive</button>
+        <button data-m="ortools">🧭 OR-Tools</button>
+        <button data-m="alphaevolve" class="active">🧬 AlphaEvolve</button>
+      </div>
+      <div class="banner" id="whShowing">🏬 Showing on floor: —</div>
+      <div class="row">
+        <button id="whWalk">▶ Walk it</button>
+        <span class="hint" style="margin:0">walked <b id="whWalked" style="color:#c4b5fd">0 m</b></span>
+      </div>
+      <div class="legend" id="whLegend"></div>
+      <table id="whTbl"></table>
+      <div class="hint" id="whMeta"></div>
+    </div>
+    <div class="hint">OR-Tools time-limited to 3s. No Maps key needed — this tab runs fully offline.</div>
+  </div>
+  <div id="whFloor"></div>
 </div></section>
 
 <!-- ================= DASHBOARD SCRIPT (three.js) ================= -->
@@ -506,6 +568,189 @@ const DARK_STYLE=[
 ];
 </script>
 
+<!-- ================= WAREHOUSE SCRIPT (inline SVG floor plan) ================= -->
+<script>
+// Warehouse metres -> SVG. SVG's y axis points down, warehouse y points up, so the flip
+// lives in exactly one place (whY) rather than a group transform — that way rack ids,
+// unit counts and axis numbers are never mirrored.
+const WH = { layout:null, items:[], seed:null, results:null, shown:'alphaevolve', walk:null };
+const whEl  = id => document.getElementById(id);
+const whY   = y => WH.layout.height - y;
+const whPt  = p => `${(+p[0]).toFixed(2)},${whY(+p[1]).toFixed(2)}`;
+const whEsc = s => String(s==null?'':s).replace(/[<&>"]/g, c=>({'<':'&lt;','&':'&amp;','>':'&gt;','"':'&quot;'}[c]));
+
+async function whPost(url, body){
+  const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j = await r.json(); if(!r.ok) throw new Error(j.error||'error'); return j;
+}
+function whInvalidate(){ whStopWalk(); WH.results=null; whEl('whResults').style.display='none'; whDraw(); }
+
+async function whGenerate(seed){
+  whEl('whErr').textContent='';
+  try{
+    const j = await whPost('/warehouse/generate', {seed: seed??null, n_items:+whEl('whN').value||12});
+    WH.layout=j.layout; WH.items=j.items; WH.seed=j.seed; whInvalidate();
+  }catch(e){ whEl('whErr').textContent='Server error: '+e.message; }
+}
+
+function whDraw(){
+  const L=WH.layout; if(!L) return;
+  const W=L.width, H=L.height, padL=2.8, padT=1.4, padR=1.4, padB=3.0;
+  let step=L.cell||1; while(W/step>60) step*=2; const lab=step*5;
+  let grid='';
+  for(let x=step;x<W-1e-9;x+=step) grid+=`<line x1="${x.toFixed(2)}" y1="0" x2="${x.toFixed(2)}" y2="${H}"/>`;
+  for(let y=step;y<H-1e-9;y+=step) grid+=`<line x1="0" y1="${y.toFixed(2)}" x2="${W}" y2="${y.toFixed(2)}"/>`;
+
+  const racks=(L.racks||[]).map(r=>{
+    const fs=Math.max(0.6, Math.min(1.6, Math.min(r.w,r.h)*0.75));
+    return `<rect x="${r.x}" y="${whY(r.y+r.h).toFixed(2)}" width="${r.w}" height="${r.h}" rx="0.2"
+        fill="#1b2740" stroke="#33415a" stroke-width="0.08"/>
+      <text x="${(r.x+r.w/2).toFixed(2)}" y="${whY(r.y+r.h/2).toFixed(2)}" font-size="${fs.toFixed(2)}"
+        fill="#64748b" font-weight="700" text-anchor="middle" dominant-baseline="central">${whEsc(r.id)}</text>`;
+  }).join('');
+
+  const used=new Set(WH.items.map(i=>i.slot));
+  const slots=(L.slots||[]).filter(s=>!used.has(s.id)).map(s=>
+    `<g><circle cx="${s.x}" cy="${whY(s.y).toFixed(2)}" r="0.13" fill="#3d4c6b"/>
+      <circle class="hit" cx="${s.x}" cy="${whY(s.y).toFixed(2)}" r="0.45" fill="rgba(0,0,0,0)"
+        data-slot="${whEsc(s.id)}"><title>empty slot ${whEsc(s.id)} — click to add an item here</title></circle></g>`).join('');
+
+  const items=WH.items.map((it,i)=>
+    `<g class="item" data-item="${i}" style="cursor:pointer">
+      <circle cx="${it.x}" cy="${whY(it.y).toFixed(2)}" r="0.62" fill="#e2e8f0" stroke="#38bdf8" stroke-width="0.13"/>
+      <text x="${it.x}" y="${whY(it.y).toFixed(2)}" font-size="0.72" fill="#0b1020" font-weight="700"
+        text-anchor="middle" dominant-baseline="central">${it.units}</text>
+      <title>${whEsc(it.sku)} · ${whEsc(it.name)} — slot ${whEsc(it.slot)} · ${it.units} units (click to remove)</title></g>`).join('');
+
+  const st=L.station;
+  const station=`<g><path d="${STAR}" transform="translate(${st[0]},${whY(st[1]).toFixed(2)}) scale(0.11)"
+      fill="#ef4444" stroke="#fff" stroke-width="1.4"/>
+    <text x="${st[0]}" y="${(whY(st[1])+2.2).toFixed(2)}" font-size="0.85" fill="#fca5a5"
+      font-weight="700" text-anchor="middle">S</text></g>`;
+
+  const res=WH.results && WH.results.methods[WH.shown];
+  const trips=(res && res.feasible ? res.paths||[] : []).map((p,ri)=>
+    `<polyline points="${p.map(whPt).join(' ')}" fill="none" stroke="${M_PALETTE[ri%M_PALETTE.length]}"
+      stroke-width="0.22" stroke-opacity="0.9" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+
+  let axis='';
+  for(let x=0;x<=W+1e-9;x+=lab) axis+=`<text x="${x.toFixed(2)}" y="${(H+1.1).toFixed(2)}" font-size="0.7"
+    fill="#64748b" text-anchor="middle">${Math.round(x)}</text>`;
+  for(let y=0;y<=H+1e-9;y+=lab) axis+=`<text x="-0.4" y="${whY(y).toFixed(2)}" font-size="0.7" fill="#64748b"
+    text-anchor="end" dominant-baseline="central">${Math.round(y)}</text>`;
+  axis+=`<text x="0" y="${(H+2.5).toFixed(2)}" font-size="0.8" fill="#94a3b8">0,0 bottom-left · metres · labels every ${lab} m</text>`;
+
+  whEl('whFloor').innerHTML=
+    `<svg viewBox="${-padL} ${-padT} ${(W+padL+padR).toFixed(2)} ${(H+padT+padB).toFixed(2)}" preserveAspectRatio="xMidYMid meet">
+      <rect x="0" y="0" width="${W}" height="${H}" fill="#0d1526" stroke="#24314d" stroke-width="0.1"/>
+      <g stroke="#16223f" stroke-width="0.05">${grid}</g>
+      ${racks}${slots}${trips}${items}${station}
+      <circle id="whWalker" r="0.5" fill="#fde047" stroke="#0b1020" stroke-width="0.12" style="display:none"/>
+      ${axis}
+    </svg>`;
+}
+
+async function whSolve(){
+  whEl('whErr').textContent=''; whStopWalk();
+  if(!WH.layout){ await whGenerate(null); }
+  if(WH.items.length<2){ whEl('whErr').textContent='Add at least 2 items to the pick list.'; return; }
+  const btn=whEl('whSolve'); btn.textContent='⏳ Solving…';
+  try{
+    WH.results=await whPost('/warehouse/solve', { seed:WH.seed, items:WH.items,
+      capacity:+whEl('whCap').value||8, max_trips:+whEl('whTrips').value||5 });
+    whRenderResults(); whDraw();
+  }catch(e){ whEl('whErr').textContent=e.message; }
+  finally{ btn.textContent='▶ Solve'; }
+}
+
+function whRenderLegend(){
+  const el=whEl('whLegend'); if(!WH.results){ el.innerHTML=''; return; }
+  const res=WH.results.methods[WH.shown], Q=WH.results.meta.Q, info=res.routes_info||[];
+  if(!res.feasible || !info.length){ el.innerHTML=`<div class="lg-title" style="color:#f59e0b">No feasible plan — try raising <b>capacity</b> or <b>max trips</b>.</div>`; return; }
+  el.innerHTML=`<div class="lg-title">Trips on the floor (each colour = one walk out and back):</div>`+info.map((v,i)=>
+    `<div class="veh"><span class="swatch" style="background:${M_PALETTE[i%M_PALETTE.length]}"></span>
+      <span>Trip ${i+1} — <b class="${v.load>=Q?'full':''}">load ${v.load}/${Q}</b> · ${v.stops} items · ${v.distance_m} m</span></div>`).join('');
+}
+function whRenderResults(){
+  whStopWalk(); whEl('whResults').style.display='block';
+  const m=WH.results.methods, or=m.ortools.distance_m;
+  const best=Math.min(...['naive','ortools','alphaevolve'].map(k=>m[k].distance_m||Infinity));
+  const rows=['naive','ortools','alphaevolve'].map(k=>{ const d=m[k];
+    const gap=(k==='ortools'||!d.distance_m||!or)?'—':((d.distance_m-or)/or*100>=0?'+':'')+((d.distance_m-or)/or*100).toFixed(1)+'%';
+    const col=(gap!=='—'&&parseFloat(gap)<=0)?'#22c55e':'#f87171';
+    const winner=d.distance_m===best?'font-weight:700':'', hl=k===WH.shown?'background:rgba(124,58,237,.15)':'';
+    return `<tr style="${hl}"><td>${M_ICONS[k]} ${M_LABELS[k]}</td><td style="${winner}">${d.distance_m??'—'}</td>
+      <td>${d.duration_min??'—'}</td><td>${d.runtime_ms<10?d.runtime_ms:Math.round(d.runtime_ms)}</td>
+      <td>${d.trips}</td><td style="color:${col}">${gap}</td></tr>`; }).join('');
+  whEl('whTbl').innerHTML=`<tr><th>algorithm</th><th>m</th><th>min</th><th>ms</th><th>trips</th><th>gap</th></tr>${rows}`;
+  whEl('whMeta').textContent=`model ${WH.results.meta.model} · ${WH.results.meta.N} items · max trips ${WH.results.meta.K} · `+
+    `capacity ${WH.results.meta.Q} · seed ${WH.seed} · true aisle-walking distances`;
+  whEl('whShowing').innerHTML=`🏬 Showing on floor: <span style="color:#c4b5fd">${M_ICONS[WH.shown]} ${M_LABELS[WH.shown]}</span>`;
+  whEl('whWalked').textContent='0 m'; whRenderLegend();
+}
+
+function whStopWalk(){
+  if(WH.walk){ cancelAnimationFrame(WH.walk.raf); WH.walk=null; }
+  const w=document.getElementById('whWalker'); if(w) w.style.display='none';
+  whEl('whWalk').textContent='▶ Walk it';
+}
+function whWalkIt(){
+  if(WH.walk){ whStopWalk(); return; }
+  const res=WH.results && WH.results.methods[WH.shown];
+  if(!res || !res.feasible || !(res.paths||[]).length) return;
+  // One leg per trip, walked back-to-back. The metre counter is driven by the *reported*
+  // per-trip distances, so it lands exactly on the method's distance_m.
+  const legs=res.paths.map((pts,i)=>{
+    const cum=[0];
+    for(let k=1;k<pts.length;k++) cum.push(cum[k-1]+Math.hypot(pts[k][0]-pts[k-1][0], pts[k][1]-pts[k-1][1]));
+    return { pts, cum, len:cum[cum.length-1]||0, m:(res.routes_info[i]||{}).distance_m||0 };
+  });
+  const total=legs.reduce((a,l)=>a+l.len,0)||1;
+  const dur=Math.min(16000, Math.max(3500, total*45));
+  const walker=document.getElementById('whWalker'); if(!walker) return;
+  walker.style.display=''; whEl('whWalk').textContent='⏹ Stop';
+  const t0=performance.now();
+  const step=(now)=>{
+    const p=Math.min(1,(now-t0)/dur);
+    let d=p*total, walked=0, li=0;
+    while(li<legs.length-1 && d>legs[li].len){ d-=legs[li].len; walked+=legs[li].m; li++; }
+    const leg=legs[li]; d=Math.max(0, Math.min(d, leg.len));
+    walked += leg.len ? leg.m*(d/leg.len) : leg.m;
+    let k=1; while(k<leg.cum.length-1 && leg.cum[k]<d) k++;
+    const a=leg.pts[Math.max(0,k-1)], b=leg.pts[k]||a;
+    const seg=leg.cum[k]-leg.cum[k-1], f=seg>0?(d-leg.cum[k-1])/seg:0;
+    walker.setAttribute('cx',(a[0]+(b[0]-a[0])*f).toFixed(2));
+    walker.setAttribute('cy',whY(a[1]+(b[1]-a[1])*f).toFixed(2));
+    whEl('whWalked').textContent=(p>=1?res.distance_m:Math.round(walked))+' m';
+    if(p<1){ WH.walk.raf=requestAnimationFrame(step); }
+    else { WH.walk=null; whEl('whWalk').textContent='▶ Walk again'; }
+  };
+  WH.walk={raf:requestAnimationFrame(step)};
+}
+
+whEl('whFloor').addEventListener('click', e=>{
+  if(!WH.layout) return;
+  const it=e.target.closest('[data-item]');
+  if(it){ WH.items.splice(+it.dataset.item,1); whInvalidate(); return; }
+  const sl=e.target.closest('[data-slot]');
+  if(sl){
+    const s=(WH.layout.slots||[]).find(x=>String(x.id)===sl.dataset.slot); if(!s) return;
+    if(WH.items.length>=40){ whEl('whErr').textContent='max 40 items'; return; }
+    WH.items.push({slot:s.id, x:s.x, y:s.y, units:Math.max(1,+whEl('whUnits').value||2),
+      sku:'ADD-'+s.id, name:'added by hand'});
+    whInvalidate();
+  }
+});
+whEl('whRand').onclick  = ()=> whGenerate(null);
+whEl('whSolve').onclick = whSolve;
+whEl('whWalk').onclick  = whWalkIt;
+whEl('whClear').onclick = ()=>{ WH.items=[]; whEl('whErr').textContent=''; whInvalidate(); };
+whEl('whMethodSel').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; WH.shown=b.dataset.m;
+  document.querySelectorAll('#whMethodSel button').forEach(x=>x.classList.toggle('active',x===b));
+  whRenderResults(); whDraw(); };
+window.whEnsure = ()=>{ if(!WH.layout) whGenerate(null); };
+</script>
+
 <!-- ================= TAB SWITCHING ================= -->
 <script>
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
@@ -513,6 +758,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
   document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('active', s.id==='tab-'+t));
   if(t==='map' && window.__map){ setTimeout(()=>{ google.maps.event.trigger(window.__map,'resize'); window.__map.setCenter(window.__SG); }, 40); }
+  if(t==='wh' && window.whEnsure) window.whEnsure();  // never show an empty floor
 }));
 </script>
 <script async src="https://maps.googleapis.com/maps/api/js?key=__GMAPS_KEY__&callback=initMap&loading=async"></script>

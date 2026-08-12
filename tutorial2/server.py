@@ -1,16 +1,22 @@
-"""Local server for the real-world Singapore map view.
+"""Local server for the RouteLab UI.
 
-Serves app.html — the combined RouteLab UI (📊 Dashboard + 🇸🇬 Live Map tabs) — with the
-Google Maps key and dashboard data injected, plus a /solve API that runs all three CVRP
-methods (naive / OR-Tools / AlphaEvolve-evolved) on user-dropped locations.
+Serves app.html — the combined RouteLab UI (📊 Dashboard + 🇸🇬 Live Map + 🏬 Warehouse
+tabs) — with the Google Maps key and dashboard data injected, plus APIs that run all
+three CVRP methods (naive / OR-Tools / AlphaEvolve-evolved) on user-built problems:
 
-Routing modes (per request):
+  POST /solve               — Live Map: user-dropped Singapore locations.
+  POST /warehouse/generate  — Warehouse: a random floor plan + a random pick list.
+  POST /warehouse/solve     — Warehouse: order-picking tour, measured on true walking
+                              distances down the aisles (warehouse.walk_matrix).
+
+Routing modes for /solve (per request):
   - "driving"  : uses the Google **Routes API** — real road distances (Compute Route
                  Matrix, fed to OR-Tools) and real road polylines (computeRoutes).
   - "straight" : great-circle / planar distances and straight lines (no extra API).
 Driving mode falls back to straight-line (with a warning) if the Routes API errors.
 
-Why a server? OR-Tools + the Routes API key run in Python, not the browser.
+Why a server? OR-Tools + the Routes API key run in Python, not the browser. (The
+Warehouse tab needs no key at all — it is fully offline.)
 
 Run:  uv run python server.py     then open http://127.0.0.1:8000
 """
@@ -19,6 +25,7 @@ import copy
 import json
 import math
 import os
+import random
 import time
 import urllib.request
 import urllib.error
@@ -28,6 +35,7 @@ import cvrp
 import baseline_ortools
 import initial_program
 import vizdata
+import warehouse
 from winner import load_winner
 
 HERE = os.path.dirname(__file__)
@@ -35,13 +43,14 @@ PORT = 8000
 MAX_POINTS = 40
 DRIVE_MAX_POINTS = 25  # Routes API matrix limit is 625 elements (25x25)
 ORTOOLS_TIME_S = 3
+WH_MAX_ITEMS = 40
 
 LAT0, LNG0 = 1.3521, 103.8198
 KX = 111.320 * math.cos(math.radians(LAT0))
 KY = 110.574
 
 MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
-cROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
 ENV = {}
 with open(os.path.join(HERE, "..", ".env")) as f:
@@ -293,6 +302,79 @@ def solve_all(inst, latlngs, mode):
     return out, (mode, warning)
 
 
+# ---------------- warehouse (order picking) ----------------
+def warehouse_instance(layout, items, capacity, max_trips):
+    """Turn a pick list into a plain CVRP instance (station = depot, units = demand)."""
+    sx, sy = layout["station"]
+    return {
+        "name": "warehouse",
+        "coords": [(sx, sy)] + [(i["x"], i["y"]) for i in items],
+        "demands": [0] + [int(i["units"]) for i in items],
+        "num_vehicles": int(max_trips),
+        "capacity": int(capacity),
+    }
+
+
+def solve_warehouse(layout, items, capacity, max_trips):
+    """Run all three methods on the pick list, measured on true walking distances.
+
+    Same pattern as the Live Map's "follow actual roads" mode: the heuristics plan on
+    (x, y), OR-Tools is *given* the walking matrix, and every method is *scored* on it.
+    """
+    inst = warehouse_instance(layout, items, capacity, max_trips)
+    coords = inst["coords"]
+    D = warehouse.walk_matrix(layout, coords)  # true aisle-walking metres
+
+    def assemble(routes, rt, ok, reason):
+        paths, info = [], []
+        dist_m = dur_min = None
+        if ok:
+            for r in routes:
+                if not r:
+                    continue
+                paths.append(warehouse.route_polyline(layout, coords, r))
+                info.append(
+                    {
+                        "load": sum(inst["demands"][c] for c in r),
+                        "stops": len(r),
+                        "distance_m": round(_matrix_len([r], D), 1),
+                    }
+                )
+            # keep the total exactly equal to the sum of the per-trip numbers shown
+            dist_m = round(sum(v["distance_m"] for v in info), 1)
+            picks = sum(v["stops"] for v in info)
+            walk_s = dist_m / warehouse.WALK_SPEED_MPS
+            dur_min = round((walk_s + picks * warehouse.PICK_SECONDS) / 60, 1)
+        return {
+            "routes": routes,
+            "distance_m": dist_m,
+            "duration_min": dur_min,
+            "runtime_ms": round(rt, 2),
+            "feasible": ok,
+            "reason": reason,
+            "trips": len([r for r in routes if r]),
+            "paths": paths,
+            "routes_info": info,
+        }
+
+    out = {}
+    r, rt, ok, reason = _plan(initial_program.solve, inst)
+    out["naive"] = assemble(r, rt, ok, reason)
+    r, rt, ok, reason = _plan(AE_SOLVE, inst)
+    out["alphaevolve"] = assemble(r, rt, ok, reason)
+
+    t0 = time.perf_counter()
+    ort = baseline_ortools.solve_instance(inst, time_limit_s=ORTOOLS_TIME_S, dmatrix=D)
+    ort_rt = (time.perf_counter() - t0) * 1000
+    out["ortools"] = assemble(
+        ort["routes"],
+        ort_rt,
+        ort["feasible"],
+        "ok" if ort["feasible"] else "no solution",
+    )
+    return out, inst
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -316,40 +398,107 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, json.dumps({"error": "not found"}))
 
     def do_POST(self):
-        if self.path != "/solve":
+        routes = {
+            "/solve": self.h_solve,
+            "/warehouse/generate": self.h_wh_generate,
+            "/warehouse/solve": self.h_wh_solve,
+        }
+        handler = routes.get(self.path)
+        if handler is None:
             return self._send(404, json.dumps({"error": "not found"}))
         try:
             n = int(self.headers.get("Content-Length", 0))
             payload = json.loads(self.rfile.read(n) or b"{}")
-            if not payload.get("depot"):
-                return self._send(400, json.dumps({"error": "drop a depot first"}))
-            pts = payload.get("points", [])
-            if len(pts) < 2:
-                return self._send(400, json.dumps({"error": "drop at least 2 stops"}))
-            if len(pts) > MAX_POINTS:
-                return self._send(400, json.dumps({"error": f"max {MAX_POINTS} stops"}))
-            mode = payload.get("mode", "driving")
-            inst, latlngs = build_instance(payload)
-            methods, (used_mode, warning) = solve_all(inst, latlngs, mode)
+            return handler(payload)
+        except Exception as e:
+            return self._send(500, json.dumps({"error": str(e)}))
+
+    def _meta(self, inst, n):
+        return {
+            "model": AE_META.get("model", "gemini-3.5-flash"),
+            "label": AE_LABEL,
+            "N": n,
+            "K": inst["num_vehicles"],
+            "Q": inst["capacity"],
+        }
+
+    # ---- POST /solve : Live Map ----
+    def h_solve(self, payload):
+        if not payload.get("depot"):
+            return self._send(400, json.dumps({"error": "drop a depot first"}))
+        pts = payload.get("points", [])
+        if len(pts) < 2:
+            return self._send(400, json.dumps({"error": "drop at least 2 stops"}))
+        if len(pts) > MAX_POINTS:
+            return self._send(400, json.dumps({"error": f"max {MAX_POINTS} stops"}))
+        mode = payload.get("mode", "driving")
+        inst, latlngs = build_instance(payload)
+        methods, (used_mode, warning) = solve_all(inst, latlngs, mode)
+        return self._send(
+            200,
+            json.dumps(
+                {
+                    "methods": methods,
+                    "mode": used_mode,
+                    "warning": warning,
+                    "meta": self._meta(inst, len(pts)),
+                }
+            ),
+        )
+
+    # ---- POST /warehouse/generate : a random floor plan + pick list ----
+    def h_wh_generate(self, payload):
+        n_items = int(payload.get("n_items") or 12)
+        if n_items < 2:
+            return self._send(400, json.dumps({"error": "need at least 2 items"}))
+        if n_items > WH_MAX_ITEMS:
+            return self._send(400, json.dumps({"error": f"max {WH_MAX_ITEMS} items"}))
+        seed = payload.get("seed")
+        seed = random.randrange(1, 10**6) if seed is None else int(seed)
+        layout = warehouse.generate_layout(seed)
+        items = warehouse.random_items(layout, n_items, seed)
+        return self._send(
+            200, json.dumps({"layout": layout, "items": items, "seed": seed})
+        )
+
+    # ---- POST /warehouse/solve : pick tour on true walking distances ----
+    def h_wh_solve(self, payload):
+        items = payload.get("items", [])
+        capacity = int(payload.get("capacity") or 8)
+        max_trips = int(payload.get("max_trips") or 5)
+        if len(items) < 2:
+            return self._send(400, json.dumps({"error": "need at least 2 items"}))
+        if len(items) > WH_MAX_ITEMS:
+            return self._send(400, json.dumps({"error": f"max {WH_MAX_ITEMS} items"}))
+        if capacity < 1 or max_trips < 1:
             return self._send(
-                200,
+                400, json.dumps({"error": "capacity and max trips must be ≥ 1"})
+            )
+        big = max(int(i["units"]) for i in items)
+        if big > capacity:
+            return self._send(
+                400,
                 json.dumps(
                     {
-                        "methods": methods,
-                        "mode": used_mode,
-                        "warning": warning,
-                        "meta": {
-                            "model": AE_META.get("model", "gemini-3.5-flash"),
-                            "label": AE_LABEL,
-                            "N": len(pts),
-                            "K": inst["num_vehicles"],
-                            "Q": inst["capacity"],
-                        },
+                        "error": f"an item needs {big} units but the picker carries "
+                        f"only {capacity} — raise capacity."
                     }
                 ),
             )
-        except Exception as e:
-            return self._send(500, json.dumps({"error": str(e)}))
+        # rebuild the layout from the seed so the client's rendering matches exactly
+        layout = warehouse.generate_layout(int(payload.get("seed", 0)))
+        methods, inst = solve_warehouse(layout, items, capacity, max_trips)
+        return self._send(
+            200,
+            json.dumps(
+                {
+                    "layout": layout,
+                    "items": items,
+                    "methods": methods,
+                    "meta": self._meta(inst, len(items)),
+                }
+            ),
+        )
 
 
 def main():
@@ -358,7 +507,10 @@ def main():
     print(f"Evolved heuristic in use: {AE_LABEL}")
     print("Building dashboard comparison data (runs OR-Tools on all instances)…")
     viz()  # warm the cache so the first page load is instant
-    print(f"Serving RouteLab at  http://127.0.0.1:{PORT}   (Dashboard + Live Map tabs)")
+    print(
+        f"Serving RouteLab at  http://127.0.0.1:{PORT}"
+        "   (📊 Dashboard + 🇸🇬 Live Map + 🏬 Warehouse tabs)"
+    )
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
 
 

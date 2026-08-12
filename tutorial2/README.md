@@ -19,7 +19,8 @@ demand ≤ `Q`. Classic NP-hard optimization.
 | `run_cloud.py` | **Real AlphaEvolve run** → writes `run_results.json` + `report.html`. |
 | `winner.py` | Loads the evolved winning heuristic from `run_results.json` (shared by app + server). |
 | `vizdata.py` | Builds the dashboard's 3-way comparison data (naive/OR-Tools/evolved). |
-| `server.py` + `app.html` | **RouteLab** — the one UI. Serves a page with two tabs: **📊 Dashboard** (animated three.js comparison) and **🇸🇬 Live Map** (drop your own stops on real Singapore roads). |
+| `warehouse.py` | Warehouse floor plan: rack/slot layout generator, random pick lists, and **true aisle-walking** distances (`walk_matrix`) + paths (`walk_path`, `route_polyline`). |
+| `server.py` + `app.html` | **RouteLab** — the one UI. Serves a page with three tabs: **📊 Dashboard** (animated three.js comparison), **🇸🇬 Live Map** (drop your own stops on real Singapore roads) and **🏬 Warehouse** (order picking on a simulated floor plan). |
 | `report.html` | Optional generated artifact — the AlphaEvolve evolution report. |
 
 ---
@@ -101,6 +102,43 @@ Requires the **Routes API** enabled on your key (in addition to Maps JavaScript 
 is limited to ≤24 stops (Routes API matrix cap). Example on the sample stops (real roads): Naive
 `181 km` → AlphaEvolve `110.8 km` → OR-Tools `108.5 km`.
 
+**🏬 Warehouse tab** *(no Maps key — works fully offline)* — the same CVRP, re-skinned as **order
+picking**. A human stock picker works a warehouse floor:
+- ★ **Station** = the picking station (the CVRP depot). Every trip starts and ends there.
+- ⚪ Each **item** sits in a slot at a rack face; the number in the circle is its **units** (the demand).
+- **Capacity** = units the picker can carry per trip; **max trips** = how many times they may come
+  back to the station (the vehicle count). Each trip's units must sum to ≤ capacity, so a long pick
+  list splits into several walks.
+- 🚶 Distances are **true walking metres down the aisles around the rack blocks** — not straight
+  lines. Exactly like the Live Map's 🛣 road mode: the heuristics plan on (x, y), OR-Tools is *given*
+  the walking matrix, and **every** method is measured on it, so the comparison is apples-to-apples.
+- Controls: `items` / `capacity` / `max trips`, **🎲 Randomize warehouse** (new layout + pick list),
+  **▶ Solve**, **Clear**. Click an item to drop it from the list, or click a faint empty slot to add
+  one there (units from the small input) — results invalidate just like the map tab.
+- Results mirror the Live Map: an algorithm selector, a legend of every **trip** (colour, load `n/Q`,
+  item count, metres) and a table of metres / minutes / ms / trips / gap-vs-OR-Tools. **▶ Walk it**
+  animates the picker along the selected plan while a counter races to its total distance.
+- Minutes = walking time at `WALK_SPEED_MPS` (1.2 m/s) plus `PICK_SECONDS` (10 s) per item picked.
+
+The floor plan is an **inline SVG** drawn in warehouse metres (0,0 bottom-left), so the coordinate
+system, racks, slots and routes are all in real units.
+
+Example (12 items, Q=8, 5 trips): Naive `726 m` → AlphaEvolve `518 m` (+10.2%, 28 ms) → OR-Tools
+`470 m` (3 s). Note the reversal from the Dashboard: here OR-Tools *wins*, and by more than a
+rounding error. The heuristic was evolved against **Euclidean** instances, so aisle-walking distance
+is out-of-distribution for it — its geometric intuitions (savings, sweep angles, 2-opt on straight
+lines) no longer match the metric it is scored on, while OR-Tools simply plans on whatever matrix
+you hand it. Still ~100× faster, and still far better than naive. A good illustration of what an
+evolved heuristic does and does not generalize across: re-running `run_cloud.py` with a
+walking-distance evaluator would be the fix.
+
+Endpoints behind it:
+- `POST /warehouse/generate` `{"seed": int|null, "n_items": int}` → `{"layout", "items", "seed"}`.
+- `POST /warehouse/solve` `{"seed", "items", "capacity", "max_trips"}` → `{"layout", "items",
+  "methods", "meta"}`, where each method has `distance_m`, `duration_min`, `runtime_ms`, `feasible`,
+  `trips`, `routes`, `paths` and `routes_info`. The layout is rebuilt from the seed, so what the
+  server solved is exactly what the browser drew.
+
 ---
 
 ## Quick reference — full run, in order
@@ -111,7 +149,7 @@ cd tutorial2
 uv run pytest                            # 3. (optional) tests
 uv run python -u run_cloud.py            # 4. real AlphaEvolve run -> run_results.json, report.html
 uv run python server.py                  # 5. serve RouteLab -> http://127.0.0.1:8000
-# open http://127.0.0.1:8000  (📊 Dashboard + 🇸🇬 Live Map tabs)
+# open http://127.0.0.1:8000  (📊 Dashboard + 🇸🇬 Live Map + 🏬 Warehouse tabs)
 ```
 
 ## Troubleshooting the map
