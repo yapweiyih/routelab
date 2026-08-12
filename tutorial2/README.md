@@ -20,7 +20,7 @@ demand ≤ `Q`. Classic NP-hard optimization.
 | `winner.py` | Loads the evolved winning heuristic from `run_results.json` (shared by app + server). |
 | `vizdata.py` | Builds the dashboard's 3-way comparison data (naive/OR-Tools/evolved). |
 | `warehouse.py` | Warehouse floor plan: rack/slot layout generator, random pick lists, and **true aisle-walking** distances (`walk_matrix`) + paths (`walk_path`, `route_polyline`). |
-| `server.py` + `app.html` | **RouteLab** — the one UI. Serves a page with three tabs: **📊 Dashboard** (animated three.js comparison), **🇸🇬 Live Map** (drop your own stops on real Singapore roads) and **🏬 Warehouse** (order picking on a simulated floor plan). |
+| `server.py` + `app.html` | **RouteLab** — the one UI. Serves a page with three tabs: **📊 Dashboard** (animated three.js comparison), **🇮🇩 Live Map** (drop your own stops on real Jakarta roads) and **🏬 Warehouse** (order picking on a simulated floor plan). |
 | `report.html` | Optional generated artifact — the AlphaEvolve evolution report. |
 
 ---
@@ -38,7 +38,7 @@ gcloud auth application-default login          # one time
 The repo-root `.env` supplies:
 ```
 GOOGLE_CLOUD_PROJECT=...        # for the AlphaEvolve cloud run
-GOOGLE_MAP_API=...              # Google Maps JS API key, for the Singapore map (step 5)
+GOOGLE_MAP_API=...              # Google Maps JS API key, for the Jakarta map (step 5)
 ```
 The engine (`alpha-evolve-experiment-engine`) + `default_assistant` already exist for this project.
 For the map step, your key must have **Maps JavaScript API** and **Routes API** enabled (see
@@ -84,9 +84,10 @@ uv run python server.py          # builds the comparison data, then serves http:
 Example three-way result: Naive `5264` (+94% vs OR-Tools) → OR-Tools `2710` (≈10 s) → AlphaEvolve
 `2707` (−0.1%, ≈8 ms) — the evolved heuristic matches (sometimes beats) the solver, ~1000× faster.
 
-**🇸🇬 Live Map tab** *(needs the Google Maps key)* — a real **Google Maps** Singapore view:
+**🇮🇩 Live Map tab** *(needs the Google Maps key)* — a real **Google Maps** Jakarta view:
 - **📍 Place depot**, **📦 Place stop** (each stop has a demand); **click a stop to remove**, **drag to move**.
-- Set vehicles/capacity, hit **Solve** — or **Load Singapore sample** (Changi, Jurong, Orchard, …).
+- Set vehicles/capacity, hit **Solve** — or **Load Jakarta sample** (Monas depot; Kota Tua, Tanjung
+  Priok, Kelapa Gading, …).
 - **🛣 Follow actual roads** (default on) uses the **Google Routes API** for real driving
   distances/times and draws routes along real roads. Uncheck for instant straight-line mode.
 - Pick which algorithm's routes to show; a legend lists each vehicle's colour, load, and distance.
@@ -100,7 +101,7 @@ your dropped points to `/solve`, which:
 
 Requires the **Routes API** enabled on your key (in addition to Maps JavaScript API). Driving mode
 is limited to ≤24 stops (Routes API matrix cap). Example on the sample stops (real roads): Naive
-`181 km` → AlphaEvolve `110.8 km` → OR-Tools `108.5 km`.
+`128.5 km` → AlphaEvolve `107.0 km` → OR-Tools `106.7 km`.
 
 **🏬 Warehouse tab** *(no Maps key — works fully offline)* — the same CVRP, re-skinned as **order
 picking**. A human stock picker works a warehouse floor:
@@ -149,7 +150,7 @@ cd tutorial2
 uv run pytest                            # 3. (optional) tests
 uv run python -u run_cloud.py            # 4. real AlphaEvolve run -> run_results.json, report.html
 uv run python server.py                  # 5. serve RouteLab -> http://127.0.0.1:8000
-# open http://127.0.0.1:8000  (📊 Dashboard + 🇸🇬 Live Map + 🏬 Warehouse tabs)
+# open http://127.0.0.1:8000  (📊 Dashboard + 🇮🇩 Live Map + 🏬 Warehouse tabs)
 ```
 
 ## Troubleshooting the map

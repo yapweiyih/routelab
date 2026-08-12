@@ -73,11 +73,11 @@ def test_evaluator_penalizes_bad_program(tmp_path):
 # ---------------- server.py /solve logic (straight mode, no network) ----------------
 def test_server_solve_all_straight():
     payload = {
-        "depot": {"lat": 1.3521, "lng": 103.8198},
+        "depot": {"lat": -6.1754, "lng": 106.8272},
         "num_vehicles": 4, "capacity": 12,
-        "points": [{"lat": 1.3644, "lng": 103.9915, "demand": 3},
-                   {"lat": 1.3329, "lng": 103.7436, "demand": 2},
-                   {"lat": 1.3040, "lng": 103.8318, "demand": 4}],
+        "points": [{"lat": -6.1352, "lng": 106.8133, "demand": 3},
+                   {"lat": -6.1045, "lng": 106.8804, "demand": 2},
+                   {"lat": -6.1588, "lng": 106.9056, "demand": 4}],
     }
     inst, latlngs = server.build_instance(payload)
     methods, (mode, warning) = server.solve_all(inst, latlngs, "straight")

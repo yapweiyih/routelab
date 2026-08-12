@@ -1,10 +1,10 @@
 """Local server for the RouteLab UI.
 
-Serves app.html — the combined RouteLab UI (📊 Dashboard + 🇸🇬 Live Map + 🏬 Warehouse
+Serves app.html — the combined RouteLab UI (📊 Dashboard + 🇮🇩 Live Map + 🏬 Warehouse
 tabs) — with the Google Maps key and dashboard data injected, plus APIs that run all
 three CVRP methods (naive / OR-Tools / AlphaEvolve-evolved) on user-built problems:
 
-  POST /solve               — Live Map: user-dropped Singapore locations.
+  POST /solve               — Live Map: user-dropped Jakarta locations.
   POST /warehouse/generate  — Warehouse: a random floor plan + a random pick list.
   POST /warehouse/solve     — Warehouse: order-picking tour, measured on true walking
                               distances down the aisles (warehouse.walk_matrix).
@@ -45,7 +45,7 @@ DRIVE_MAX_POINTS = 25  # Routes API matrix limit is 625 elements (25x25)
 ORTOOLS_TIME_S = 3
 WH_MAX_ITEMS = 40
 
-LAT0, LNG0 = 1.3521, 103.8198
+LAT0, LNG0 = -6.1754, 106.8272  # Monas, Jakarta
 KX = 111.320 * math.cos(math.radians(LAT0))
 KY = 110.574
 
@@ -86,7 +86,7 @@ def build_instance(payload):
         coords.append(project(p["lat"], p["lng"]))
         demands.append(int(p.get("demand", 1)))
     inst = {
-        "name": "singapore",
+        "name": "jakarta",
         "coords": coords,
         "demands": demands,
         "num_vehicles": int(payload.get("num_vehicles", 4)),
@@ -509,7 +509,7 @@ def main():
     viz()  # warm the cache so the first page load is instant
     print(
         f"Serving RouteLab at  http://127.0.0.1:{PORT}"
-        "   (📊 Dashboard + 🇸🇬 Live Map + 🏬 Warehouse tabs)"
+        "   (📊 Dashboard + 🇮🇩 Live Map + 🏬 Warehouse tabs)"
     )
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
 

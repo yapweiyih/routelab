@@ -5,7 +5,7 @@
   [`tutorial1/README.md`](tutorial1/README.md) for step-by-step instructions (offline simulation
   *and* real cloud run).
 - **`tutorial2/`** — real-world **CVRP: OR-Tools vs AlphaEvolve**, with an interactive three.js
-  dashboard and a live Google Maps Singapore view. See [`tutorial2/README.md`](tutorial2/README.md)
+  dashboard and a live Google Maps Jakarta view. See [`tutorial2/README.md`](tutorial2/README.md)
   for full step-by-step run instructions.
 
 Quick start (once): `uv sync` at the repo root, then follow either tutorial's README.
@@ -20,5 +20,5 @@ uv run python -u run_cloud.py    # real AlphaEvolve run -> report.html
 # tutorial2 — CVRP comparison + maps (RouteLab)
 cd ../tutorial2
 uv run python -u run_cloud.py    # real AlphaEvolve run
-uv run python server.py          # -> http://127.0.0.1:8000 (📊 Dashboard + 🇸🇬 Live Map tabs)
+uv run python server.py          # -> http://127.0.0.1:8000 (📊 Dashboard + 🇮🇩 Live Map tabs)
 ```

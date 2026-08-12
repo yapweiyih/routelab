@@ -110,7 +110,7 @@
   <div class="brand">🧬 RouteLab <span class="sub">Vehicle Routing — Naive · OR-Tools · AlphaEvolve</span></div>
   <nav class="tabs">
     <button data-tab="dash" class="active">📊 Dashboard</button>
-    <button data-tab="map">🇸🇬 Live Map</button>
+    <button data-tab="map">🇮🇩 Live Map</button>
     <button data-tab="wh">🏬 Warehouse</button>
   </nav>
 </header>
@@ -146,7 +146,7 @@
     <p class="muted" style="font-size:12.5px;margin:6px 0 0">How to read this: each
       <b>coloured line = one vehicle's route</b> (a loop from the depot ◆). Press <b>Play</b> to watch
       routes build while the counters race to each method's total distance — <b>shorter is better</b>.
-      Then try the <b>Live Map</b> tab with your own stops on real Singapore roads.</p>
+      Then try the <b>Live Map</b> tab with your own stops on real Jakarta roads.</p>
   </div>
 
   <div id="metachips" class="muted"></div>
@@ -178,8 +178,8 @@
 <!-- ================= LIVE MAP TAB ================= -->
 <section id="tab-map" class="tab"><div class="maplayout">
   <div class="panel">
-    <h1>🇸🇬 Drop your own stops</h1>
-    <div class="muted">Place a depot and stops on real Singapore roads, then solve with all three methods.</div>
+    <h1>🇮🇩 Drop your own stops</h1>
+    <div class="muted">Place a depot and stops on real Jakarta roads, then solve with all three methods.</div>
     <details class="rules">
       <summary>ℹ️ How it works & the rules</summary>
       <ul>
@@ -204,7 +204,7 @@
     <div class="row"><label><input type="checkbox" id="roads" checked> 🛣 follow actual roads (Routes API)</label></div>
     <div class="row">
       <button class="primary" id="solve">▶ Solve</button>
-      <button id="sample">Load Singapore sample</button>
+      <button id="sample">Load Jakarta sample</button>
       <button id="clear">Clear</button>
     </div>
     <div id="err" class="err"></div>
@@ -452,14 +452,14 @@ renderAll(); requestAnimationFrame(tick);
 const M_LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve' };
 const M_ICONS  = { naive:'🐌', ortools:'🧭', alphaevolve:'🧬' };
 const M_PALETTE = ['#38bdf8','#f472b6','#22c55e','#f59e0b','#a78bfa','#fb7185','#2dd4bf','#facc15'];
-const SG = { lat:1.3521, lng:103.8198 };
+const JKT = { lat:-6.1754, lng:106.8272 };
 const STAR='M0,-11 L3.2,-3.4 11,-3.4 4.9,1.3 7.1,9 0,4.4 -7.1,9 -4.9,1.3 -11,-3.4 -3.2,-3.4 Z';
 let map, mode='stop', depot=null, stops=[], results=null, shown='alphaevolve', routeLines=[];
 
 function initMap(){
   map = new google.maps.Map(document.getElementById('map'), {
-    center: SG, zoom: 12, mapTypeControl:false, streetViewControl:false, styles: DARK_STYLE });
-  window.__map = map; window.__SG = SG;
+    center: JKT, zoom: 11, mapTypeControl:false, streetViewControl:false, styles: DARK_STYLE });
+  window.__map = map; window.__JKT = JKT;
   map.addListener('click', e => addPoint(e.latLng.lat(), e.latLng.lng()));
   document.getElementById('mDepot').onclick = ()=>setMode('depot');
   document.getElementById('mStop').onclick  = ()=>setMode('stop');
@@ -550,12 +550,12 @@ function drawRoutes(){
   paths.forEach((path,ri)=> routeLines.push(new google.maps.Polyline({path,map,strokeColor:M_PALETTE[ri%M_PALETTE.length],strokeWeight:4,strokeOpacity:0.85})));
 }
 function loadSample(){
-  clearAll(); addPoint(1.3521,103.8198);
-  const s=[[1.3644,103.9915,3],[1.3329,103.7436,2],[1.3040,103.8318,4],[1.4382,103.7890,2],
-           [1.3496,103.9568,3],[1.3294,103.8021,1],[1.2494,103.8303,2],[1.4041,103.9025,3],
-           [1.2966,103.7764,2],[1.3733,103.8492,1]];
+  clearAll(); setMode('depot'); addPoint(-6.1754,106.8272);
+  const s=[[-6.1352,106.8133,3],[-6.1045,106.8804,2],[-6.1588,106.9056,4],[-6.1214,106.7906,2],
+           [-6.1667,106.7897,3],[-6.2185,106.8021,1],[-6.2441,106.7991,2],[-6.2661,106.7845,3],
+           [-6.2445,106.8695,2],[-6.2841,106.8442,1]];
   s.forEach(([lat,lng,d])=>{ document.getElementById('demand').value=d; addPoint(lat,lng); });
-  document.getElementById('demand').value=2; map.setZoom(11);
+  document.getElementById('demand').value=2; map.setCenter(JKT); map.setZoom(11);
 }
 const DARK_STYLE=[
  {elementType:'geometry',stylers:[{color:'#1d2c4d'}]},
@@ -757,7 +757,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
   const t=b.dataset.tab;
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
   document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('active', s.id==='tab-'+t));
-  if(t==='map' && window.__map){ setTimeout(()=>{ google.maps.event.trigger(window.__map,'resize'); window.__map.setCenter(window.__SG); }, 40); }
+  if(t==='map' && window.__map){ setTimeout(()=>{ google.maps.event.trigger(window.__map,'resize'); window.__map.setCenter(window.__JKT); }, 40); }
   if(t==='wh' && window.whEnsure) window.whEnsure();  // never show an empty floor
 }));
 </script>

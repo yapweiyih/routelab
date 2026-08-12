@@ -54,7 +54,7 @@ solution. 6 candidates, 88,486 tokens.
 4. **No held-out test set.** The same 5 instances drive evolution and scoring — textbook overfitting
    exposure. Fixing this is item #1 on the roadmap.
 5. **6 candidates is a demo budget**, not a search. Production runs are 10²–10⁴ candidates.
-6. The Singapore live-map figures in `tutorial2/README.md` (181 km → 110.8 km → 108.5 km) come from
+6. The Jakarta live-map figures in `tutorial2/README.md` (128.5 km → 107.0 km → 106.7 km) come from
    an interactive session, not a checked-in artifact. Re-run before quoting.
 
 ---
@@ -270,7 +270,7 @@ Evaluator SDK + template library + harness. Hand to field teams.
    2-opt + relocate + 2-opt* + swap. *"No human wrote this. Four and a half minutes, 97k tokens."*
 3. **The bar chart** (Dashboard tab). 5264 → 2710 → 2707. *"Matches Google's own solver, and beats it
    on 2 of 5."*
-4. **The Singapore map** (Live Map tab). Drop stops on real roads, hit Solve. This is the slide people
+4. **The Jakarta map** (Live Map tab). Drop stops on real roads, hit Solve. This is the slide people
    remember — make it their city if you can.
 5. **The evaluator.** 77 lines of `evaluator.py`. *"This is the entire IP. This is what we sell, and
    it's the part that's reusable."*
