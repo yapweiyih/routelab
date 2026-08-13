@@ -1,0 +1,29 @@
+# IMPORTANT: this file's mere existence stops gcloud from falling back to .gitignore.
+#
+# That fallback is a trap here: .gitignore excludes run_results.json and
+# openevolve_results.json (they are regenerated local artifacts), but those two files
+# ARE the evolved heuristics. Without this file, `gcloud run deploy --source .` would
+# upload a build context missing them and the deployed app would quietly serve the
+# naive seed as both "AlphaEvolve" and "OpenEvolve".
+#
+# Keep in sync with .dockerignore.
+
+.git/
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets are passed as Cloud Run env vars, never uploaded.
+.env
+
+tutorial1/
+tutorial2/openevolve_output/
+tutorial2/report.html
+tutorial2/openevolve_report.html
+tutorial2/ae_*_winner.py
+tutorial2/oe_*_winner.py
+
+alphaevolve-explainer.html
+business-case.html

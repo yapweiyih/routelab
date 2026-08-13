@@ -1,0 +1,26 @@
+# Keep the build context small and the image free of local-only state.
+.git/
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+
+# Secrets never go in the image — Cloud Run supplies them as env vars.
+.env
+
+# tutorial1 is a separate demo; the image only serves tutorial2.
+tutorial1/
+
+# Big local run artifacts. NOTE: run_results.json and openevolve_results.json are NOT
+# excluded — they carry the evolved heuristics the server loads at startup.
+tutorial2/openevolve_output/
+tutorial2/report.html
+tutorial2/openevolve_report.html
+tutorial2/ae_*_winner.py
+tutorial2/oe_*_winner.py
+
+# Docs / decks that add megabytes and nothing else.
+*.md
+!README.md
+alphaevolve-explainer.html
+business-case.html

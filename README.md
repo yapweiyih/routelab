@@ -28,3 +28,11 @@ uv run python server.py              # -> http://127.0.0.1:8000 (📊 Dashboard 
 ```
 Both runs are optional — the server falls back to the seed heuristic for whichever engine you
 haven't run and says so in the UI.
+
+Deploy the same app to Cloud Run (the whole server, not just the page — the UI needs OR-Tools and
+the evolved heuristics):
+```bash
+./tutorial2/deploy.sh
+```
+See [tutorial2/README.md](tutorial2/README.md#4-deploy-to-cloud-run) for the settings, the
+`.gcloudignore` trap, and the API-key restrictions to set before sharing the URL.

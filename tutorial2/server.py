@@ -46,7 +46,10 @@ import warehouse
 from winner import load_engine
 
 HERE = os.path.dirname(__file__)
-PORT = 8000
+# Cloud Run injects PORT and requires binding 0.0.0.0; locally we default to a private
+# bind on 8000 so `uv run python server.py` never exposes the box to the network.
+PORT = int(os.environ.get("PORT", 8000))
+HOST = os.environ.get("HOST", "127.0.0.1")
 MAX_POINTS = 40
 DRIVE_MAX_POINTS = 25  # Routes API matrix limit is 625 elements (25x25)
 ORTOOLS_TIME_S = 3
@@ -59,13 +62,30 @@ KY = 110.574
 MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
 ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
-ENV = {}
-with open(os.path.join(HERE, "..", ".env")) as f:
-    for line in f:
-        if "=" in line and not line.startswith("#"):
-            k, v = line.strip().split("=", 1)
-            ENV[k] = v
+def load_env():
+    """Real environment first, then ../.env as a fallback.
+
+    Locally the .env file supplies everything. On Cloud Run there is no .env — the
+    values arrive as environment variables / secrets — so a missing file is fine.
+    """
+    env = dict(os.environ)
+    path = os.path.join(HERE, "..", ".env")
+    if os.path.exists(path):
+        with open(path) as f:
+            for line in f:
+                if "=" in line and not line.strip().startswith("#"):
+                    k, v = line.strip().split("=", 1)
+                    env.setdefault(k, v)  # a real env var always wins
+    return env
+
+
+ENV = load_env()
+# The browser key is embedded in the served HTML, so it should be locked to your
+# origin by HTTP referrer. A referrer-restricted key CANNOT be used for the
+# server-side Routes API calls (no Referer header is sent), hence the optional split.
+# Falls back to one key for both, which is what the local setup uses.
 GMAPS_KEY = ENV.get("GOOGLE_MAP_API", "")
+ROUTES_KEY = ENV.get("GOOGLE_ROUTES_API_KEY") or GMAPS_KEY
 AE_SOLVE, AE_LABEL, AE_META = load_engine("alphaevolve")
 OE_SOLVE, OE_LABEL, OE_META = load_engine("openevolve")
 
@@ -112,7 +132,7 @@ def _routes_post(url, body, field_mask):
         method="POST",
         headers={
             "Content-Type": "application/json",
-            "X-Goog-Api-Key": GMAPS_KEY,
+            "X-Goog-Api-Key": ROUTES_KEY,
             "X-Goog-FieldMask": field_mask,
         },
     )
@@ -533,7 +553,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     if not GMAPS_KEY:
-        print("WARNING: GOOGLE_MAP_API not set in .env — the Live Map tab won't load.")
+        print("WARNING: GOOGLE_MAP_API not set — the Live Map tab won't load.")
     print(f"AlphaEvolve heuristic in use: {AE_LABEL}")
     print(f"OpenEvolve  heuristic in use: {OE_LABEL}")
     if OE_META.get("usedSeed"):
@@ -541,10 +561,10 @@ def main():
     print("Building dashboard comparison data (runs OR-Tools on all instances)…")
     viz()  # warm the cache so the first page load is instant
     print(
-        f"Serving RouteLab at  http://127.0.0.1:{PORT}"
+        f"Serving RouteLab on  http://{HOST}:{PORT}"
         "   (📊 Dashboard + 🇮🇩 Live Map + 🏬 Warehouse tabs)"
     )
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
 
 
 if __name__ == "__main__":

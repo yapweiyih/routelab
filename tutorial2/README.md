@@ -41,6 +41,7 @@ brief** — so any score difference is the engine, not the setup.
 | `warehouse.py` | Warehouse floor plan: rack/slot layout generator, random pick lists, and **true aisle-walking** distances (`walk_matrix`) + paths (`walk_path`, `route_polyline`). |
 | `server.py` + `app.html` | **RouteLab** — the one UI. Serves a page with three tabs: **📊 Dashboard** (animated three.js comparison), **🇮🇩 Live Map** (drop your own stops on real Jakarta roads) and **🏬 Warehouse** (order picking on a simulated floor plan). |
 | `test_tutorial2.py`, `test_openevolve.py` | Test suite. The OpenEvolve tests run a **real evolution loop against a stub LLM served in-process** — no API key, no network. |
+| `deploy.sh` + `../Dockerfile` | Deploy the whole server to **Cloud Run** (see [Deploy to Cloud Run](#4-deploy-to-cloud-run)). |
 | `report.html`, `openevolve_report.html` | Optional generated artifacts — the evolution reports. |
 
 ---
@@ -209,6 +210,77 @@ uv run python -u run_openevolve.py       # 4b. OpenEvolve run  -> openevolve_res
 uv run python server.py                  # 5. serve RouteLab -> http://127.0.0.1:8000
 # open http://127.0.0.1:8000  (📊 Dashboard + 🇮🇩 Live Map + 🏬 Warehouse tabs)
 ```
+
+---
+
+## 4. Deploy to Cloud Run
+
+```bash
+./tutorial2/deploy.sh                        # from the repo root
+REGION=us-central1 ./tutorial2/deploy.sh     # override any setting
+```
+
+**We deploy the server, not just the page.** `app.html` is not standalone — OR-Tools, the Routes
+API key, the walking-distance matrix and the evolved heuristics all live in Python, and the server
+injects the data and the Maps key into the HTML before serving it. On a static bucket you would get
+the Dashboard tab and two dead tabs.
+
+The repo-root `Dockerfile` builds it: `uv sync --frozen` from `uv.lock`, then `COPY tutorial2/`.
+`server.py` reads `PORT` and `HOST` from the environment (Cloud Run supplies `PORT` and requires
+binding `0.0.0.0`), and treats a missing `.env` as fine — config arrives as env vars instead.
+
+Test the exact container Cloud Run will run, before deploying:
+```bash
+docker build -t routelab .
+docker run --rm -p 8080:8080 -e GOOGLE_MAP_API=... routelab
+# http://127.0.0.1:8080 — should behave identically to the local server
+```
+
+### The `.gcloudignore` trap ⚠️
+`gcloud run deploy --source` falls back to **`.gitignore`** when no `.gcloudignore` exists. This
+repo's `.gitignore` excludes `run_results.json` and `openevolve_results.json` — but *those two files
+are the evolved heuristics*. Without an explicit `.gcloudignore`, the deploy succeeds and the app
+quietly serves the naive seed as both "AlphaEvolve" and "OpenEvolve". The committed `.gcloudignore`
+prevents that; `deploy.sh` also warns if either file is missing. Verify after deploying:
+```bash
+curl -s https://YOUR-URL/health
+# {"ok":true,"alphaevolve":"AlphaEvolve-evolved heuristic","openevolve":"OpenEvolve-evolved heuristic"}
+# "seed heuristic (… has not been run yet)" means the JSON did not make it into the image.
+```
+
+### Settings and why
+| flag | value | why |
+|---|---|---|
+| `--memory` | `1Gi` | ortools + numpy + the cached dashboard data |
+| `--concurrency` | `8` | each `/solve` burns ~3 CPU-seconds in OR-Tools; the default 80 would thrash |
+| `--max-instances` | `3` | caps blast radius on a public endpoint (see below) |
+| `--timeout` | `120` | driving mode does a Routes matrix call plus one polyline call per vehicle |
+| `--allow-unauthenticated` | on | so the URL works in a browser. Drop it and use `gcloud run services proxy` for a private demo |
+
+Cold start is ~15 s: startup pre-computes the dashboard by running OR-Tools over all 5 instances, so
+the first page load is instant afterwards. `--min-instances 1` removes the cold start at the cost of
+an always-on instance.
+
+### Security: the public endpoint costs you money ⚠️
+Two things are worth understanding before sharing the URL:
+
+1. **The Maps key is embedded in the served HTML** — unavoidable for Maps JS, which is why such keys
+   are meant to be locked to your origin by HTTP referrer. Add `https://YOUR-URL/*` under the key's
+   *Application restrictions → HTTP referrers*.
+2. **A referrer-restricted key cannot make the server-side Routes API calls** (no `Referer` header is
+   sent), so restricting the single key breaks driving mode. That is what `GOOGLE_ROUTES_API_KEY` is
+   for: use a referrer-locked browser key for `GOOGLE_MAP_API` and a separate, IP- or
+   API-restricted key for the server. `deploy.sh` passes it through when set, and `server.py` falls
+   back to one key for both when it is not.
+
+Until you split them, an unrestricted key in a public page can be scraped and billed to your
+project. Check what yours allows with:
+```bash
+gcloud services api-keys list --format="table(displayName,restrictions.browserKeyRestrictions.allowedReferrers)"
+```
+Also note `/solve` in driving mode spends Routes API quota per request and is unauthenticated —
+`--max-instances` bounds the CPU, not the API spend. For anything beyond a demo, put the service
+behind IAM or add rate limiting.
 
 ## Troubleshooting the map
 - **"This page didn't load Google Maps correctly"** — an API-key/authorization issue, not a bug:
