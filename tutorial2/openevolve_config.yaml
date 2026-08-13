@@ -8,8 +8,13 @@
 # literals here and are overridden by run_openevolve.py from OPENEVOLVE_API_BASE /
 # OPENEVOLVE_MODEL (or --api-base / --model). See .env.example.
 
-max_iterations: 30          # candidates to generate (AlphaEvolve run used maxPrograms: 6)
-checkpoint_interval: 10
+# Candidates to generate. Matched to the AlphaEvolve run's budget (run_cloud.py sets
+# maxPrograms: 6, which yielded 5 evaluated candidates) so the two engines are compared
+# on equal spend, not on who was allowed more tries. OpenEvolve also re-scores the seed
+# once, so iterations=5 => 5 candidates + 1 seed evaluation = 6 rows in the trace.
+# Raise it with --iterations N to see how much further the search actually goes.
+max_iterations: 5
+checkpoint_interval: 5
 random_seed: 42             # OpenEvolve's headline reproducibility knob
 diff_based_evolution: true  # SEARCH/REPLACE edits inside the EVOLVE-BLOCK markers
 max_code_length: 12000
@@ -36,7 +41,10 @@ database:
   population_size: 60
   archive_size: 25
   num_islands: 3            # independent sub-populations...
-  migration_interval: 10    # ...that swap their best every 10 iterations
+  migration_interval: 10    # ...that swap their best every 10 iterations.
+                            # NB at max_iterations: 5 migration never fires and each
+                            # island holds 1-2 programs — the island machinery only
+                            # earns its keep on longer runs (try --iterations 50).
   migration_rate: 0.1
   feature_dimensions: ["complexity", "diversity"]
   feature_bins: 8

@@ -123,18 +123,19 @@ uv run python server.py          # builds the comparison data, then serves http:
   can see which one climbed further and in how many candidates), and a tabbed view of each engine's
   evolved **source code** (syntax-highlighted).
 
-Example four-way result (5 shared instances, total distance):
+Example four-way result (5 shared instances, total distance). **Both engines get the same budget of
+5 candidates**, so this measures the engine, not who was allowed more tries:
 
 | method | total | time | vs OR-Tools |
 |---|---|---|---|
-| 🐌 Naive | 5264.4 | 0.3 ms | +94.68% |
-| 🧭 OR-Tools | 2704.1 | 10.0 s | baseline |
-| 🧬 AlphaEvolve (`gemini-3.5-flash`, 6 candidates) | **2692.0** | 155 ms | **−0.45%** |
-| 🧪 OpenEvolve (`gemini-3.6-flash`, 31 candidates) | 2693.5 | 73 ms | −0.39% |
+| 🐌 Naive | 5264.4 | 0.3 ms | +94.23% |
+| 🧭 OR-Tools | 2710.4 | 10.0 s | baseline |
+| 🧬 AlphaEvolve (`gemini-3.5-flash`, 5 candidates) | **2692.0** | 176 ms | **−0.68%** |
+| 🧪 OpenEvolve (`gemini-3.6-flash`, 5 candidates) | 2766.8 | 3 ms | +2.08% |
 
-Both engines beat the solver they were benchmarked against, from the same naive seed, and land
-within 0.06% of each other — the *idea* (evolve a heuristic, grade it deterministically) is what
-does the work, not the particular engine.
+At equal budget AlphaEvolve edges it: it beats the solver, OpenEvolve gets within ~2%. Give
+OpenEvolve more tries (`--iterations 30`) and it closes the gap to −0.39% — see
+[Example results from real runs](#example-results-from-real-runs) below.
 
 **🇮🇩 Live Map tab** *(needs the Google Maps key)* — a real **Google Maps** Jakarta view:
 - **📍 Place depot**, **📦 Place stop** (each stop has a demand); **click a stop to remove**, **drag to move**.
@@ -153,9 +154,9 @@ your dropped points to `/solve`, which:
 
 Requires the **Routes API** enabled on your key (in addition to Maps JavaScript API). Driving mode
 is limited to ≤24 stops (Routes API matrix cap). Example on the sample stops (real roads, K=4 Q=12):
-Naive `128.49 km` → AlphaEvolve `107.03 km` (5 ms) → OpenEvolve `106.66 km` (4 ms) → OR-Tools
-`106.44 km` (3 s) — both evolved heuristics land within 0.6% of the solver on a road network they
-were never trained on, ~700× faster.
+Naive `128.49 km` → AlphaEvolve `107.03 km` (4 ms) → OpenEvolve `107.03 km` (0.3 ms) → OR-Tools
+`106.44 km` (3 s) — both evolved heuristics find the *same* tour, within 0.6% of the solver, on a
+road network neither was trained on, ~1000× faster.
 
 **🏬 Warehouse tab** *(no Maps key — works fully offline)* — the same CVRP, re-skinned as **order
 picking**. A human stock picker works a warehouse floor:
@@ -178,8 +179,8 @@ picking**. A human stock picker works a warehouse floor:
 The floor plan is an **inline SVG** drawn in warehouse metres (0,0 bottom-left), so the coordinate
 system, racks, slots and routes are all in real units.
 
-Example (seed 7, 14 items, Q=8, 6 trips): Naive `910 m` → OpenEvolve `568 m` (+2.7%, 6 ms) →
-AlphaEvolve `559 m` (+1.1%, 22 ms) → OR-Tools `553 m` (3 s). Note the reversal from the Dashboard:
+Example (seed 7, 14 items, Q=8, 6 trips): Naive `910 m` → OpenEvolve `568 m` (+2.7%, 0.8 ms) →
+AlphaEvolve `559 m` (+1.1%, 41 ms) → OR-Tools `553 m` (3 s). Note the reversal from the Dashboard:
 here OR-Tools *wins*, and **both** evolved heuristics trail it. They were evolved against
 **Euclidean** instances, so aisle-walking distance is out-of-distribution for them — their geometric
 intuitions (savings, sweep angles, 2-opt on straight lines) no longer match the metric they are
@@ -221,30 +222,40 @@ uv run python server.py                  # 5. serve RouteLab -> http://127.0.0.1
   changes and the latest evolved winner.
 
 ## Example results from real runs
-Both engines, from the identical naive first-fit seed and the identical evaluator, **beat OR-Tools'
-total distance while running ~100–1000× faster**. That's the whole point: OR-Tools finds a great
-answer for *one* instance slowly; an evolutionary coding agent evolves an *algorithm* that gets
-near-solver quality instantly and generalizes.
+From the identical naive first-fit seed and the identical evaluator, both engines get within a few
+percent of OR-Tools while running **~100–1000× faster**. That's the whole point: OR-Tools finds a
+great answer for *one* instance slowly; an evolutionary coding agent evolves an *algorithm* that
+gets near-solver quality instantly and generalizes.
 
-- **AlphaEvolve** (`gemini-3.5-flash`, 6 candidates, ~3 min): score `0.3833 → 0.5395`, total
-  `2692.0` (−0.45% vs OR-Tools) in 155 ms. It rediscovered **Clarke-Wright Savings**.
-- **OpenEvolve** (`gemini-3.6-flash`, 31 candidates, 149 s, ~$0): score `0.3833 → 0.5391`, total
-  `2693.5` (−0.39%) in 73 ms. It **also** rediscovered Clarke-Wright, then kept going: *multi-start*
-  Clarke-Wright sweeping several λ values, an explicit merge pass to respect the `K` vehicle limit,
-  and a **2-opt + relocate + swap** local-search loop run to a local optimum.
+**At the matched 5-candidate budget** (what `openevolve_config.yaml` ships with):
 
-Both engines converged on the same textbook algorithm from a naive first-fit seed, which is the
-real result here — Clarke-Wright is what this problem *wants*, and two independent searches found
-it. The extra 25 candidates bought OpenEvolve refinement (the λ sweep and local search) rather than
-a different idea, and it still ended 0.0004 behind on score. Each candidate is a plain LLM call, so
-the whole run took under three minutes with no cloud setup at all.
+| engine | candidates | wall clock | score | total | vs OR-Tools | what it invented |
+|---|---|---|---|---|---|---|
+| AlphaEvolve `gemini-3.5-flash` | 5 | ~3 min | 0.3833 → **0.5395** | **2692.0** | **−0.68%** | Clarke-Wright Savings |
+| OpenEvolve `gemini-3.6-flash` | 5 | 25 s | 0.3833 → 0.5325 | 2766.8 | +2.08% | Clarke-Wright + 2-opt + relocate |
 
-One candidate (iteration 22) came back infeasible — `runtime error on vrp-01: name 'dist' is not
-defined` — and scored 0.0 with that reason attached as an artifact. Note that in *this* run the
-artifact never actually reached a prompt: that program was never sampled as a parent, so nothing
-downstream saw it. The artifact channel only pays off when a failing program gets picked up again.
-You can confirm either way by grepping the stored prompts in
-`openevolve_output/checkpoints/checkpoint_30/programs/*.json` for `REJECTED`.
+**Letting OpenEvolve run longer** (`--iterations 30`, 149 s, still ~free): score `0.3833 → 0.5391`,
+total `2693.5`, **−0.39%** vs OR-Tools — essentially tying AlphaEvolve. It got there by *refining*
+the same idea: multi-start Clarke-Wright sweeping several λ values, an explicit merge pass to
+respect the `K` vehicle limit, and a combined 2-opt / relocate / swap local search.
+
+Three things worth taking away:
+
+1. **Both engines rediscovered Clarke-Wright Savings**, independently, from a seed that packs
+   customers in list order. Clarke-Wright is what this problem *wants*; two different searches
+   found it. That is the result, more than any gap number.
+2. **The budget is the variable, not the engine.** At 5 candidates AlphaEvolve is clearly ahead; at
+   30, OpenEvolve matches it. The extra tries buy refinement, not a different algorithm.
+3. **Run-to-run variance is real.** Two 5-candidate OpenEvolve runs scored 0.5356 and 0.5325.
+   `random_seed: 42` fixes OpenEvolve's own sampling, but the LLM at `temperature: 0.8` is not
+   reproducible — so treat any single run as one sample, not a benchmark.
+
+On artifacts: the 30-candidate run produced one infeasible program — `runtime error on vrp-01: name
+'dist' is not defined` — scored 0.0 with that reason attached as an artifact. In that run the
+artifact never actually reached a prompt: the program was never sampled as a parent, so nothing
+downstream saw it. The channel only pays off when a failing program gets picked up again. Check for
+yourself by grepping the stored prompts in
+`openevolve_output/checkpoints/checkpoint_*/programs/*.json` for `REJECTED`.
 
 ---
 

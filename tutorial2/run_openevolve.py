@@ -164,6 +164,15 @@ def main():
     # 4. rebuild the step-by-step story from the trace
     print(f"\n### STEP 3 — results  ({elapsed:.0f}s)")
     rows = read_trace()
+    # OpenEvolve scores the initial program once before mutating it, so the first trace
+    # row is the seed, not a candidate. Drop it: report.py already renders the seed as
+    # its own card, and this keeps "5 candidates" meaning the same thing here as in the
+    # AlphaEvolve run.
+    seed_reevals = 0
+    if rows and rows[0]["code"].strip() == seed_code.strip():
+        rows.pop(0)
+        seed_reevals = 1
+
     steps = []
     for i, r in enumerate(rows, 1):
         steps.append({
@@ -215,7 +224,8 @@ def main():
 
     valid = [s for s in steps if s["valid"]]
     print(f"  candidates evaluated: {len(steps)}  ({len(valid)} feasible, "
-          f"{len(steps) - len(valid)} rejected)")
+          f"{len(steps) - len(valid)} rejected)"
+          + (f"  [+{seed_reevals} seed re-evaluation]" if seed_reevals else ""))
     for s in sorted(steps, key=lambda s: -s["score"])[:5]:
         print(f"    {METRIC}={s['score']}  candidate #{s['n']}")
     print(f"\n  seed {seed_score} → best {best_score}  (+{round(best_score - seed_score, 4)})")
