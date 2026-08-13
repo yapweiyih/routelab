@@ -82,11 +82,24 @@ def test_server_solve_all_straight():
     inst, latlngs = server.build_instance(payload)
     methods, (mode, warning) = server.solve_all(inst, latlngs, "straight")
     assert mode == "straight" and warning is None
-    for name in ("naive", "ortools", "alphaevolve"):
-        m = methods[name]
-        assert m["feasible"] is True
+    assert set(methods) == {"naive", "ortools", "alphaevolve", "openevolve"}
+    for name, m in methods.items():
+        assert m["feasible"] is True, name
         assert m["distance_km"] > 0
         assert len(m["routes_info"]) == m["vehicles"] >= 1
+
+
+def test_server_warehouse_runs_every_method():
+    layout = warehouse.generate_layout(5)
+    items = warehouse.random_items(layout, 10, 5)
+    methods, inst = server.solve_warehouse(layout, items, capacity=8, max_trips=5)
+    assert set(methods) == {"naive", "ortools", "alphaevolve", "openevolve"}
+    for name, m in methods.items():
+        assert m["feasible"] is True, name
+        assert m["distance_m"] > 0
+        # every method is measured on the same true aisle-walking matrix
+        assert sum(v["distance_m"] for v in m["routes_info"]) == pytest.approx(
+            m["distance_m"], abs=0.1)
 
 
 # ---------------- warehouse.py ----------------

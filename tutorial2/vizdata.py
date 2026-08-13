@@ -1,6 +1,9 @@
-"""Builds the synthetic 3-way comparison data (Naive / OR-Tools / AlphaEvolve) that the
-Dashboard tab renders. Runs all three on the shared cvrp.INSTANCES and folds in the
-AlphaEvolve evolution info from run_results.json. Used by server.py.
+"""Builds the 4-way comparison data the Dashboard tab renders.
+
+Runs Naive / OR-Tools / AlphaEvolve / OpenEvolve on the shared cvrp.INSTANCES and folds
+in each engine's evolution history (run_results.json, openevolve_results.json). An engine
+that hasn't been run yet falls back to the seed heuristic, so this always produces data.
+Used by server.py.
 """
 import copy
 import json
@@ -10,9 +13,13 @@ import time
 import cvrp
 import baseline_ortools
 import initial_program
-from winner import load_winner
+from winner import ENGINES, load_engine
 
 HERE = os.path.dirname(__file__)
+
+# Engines whose evolution history the dashboard charts, in display order.
+EVOLVERS = ("alphaevolve", "openevolve")
+METHODS = ("naive", "ortools") + EVOLVERS
 
 
 def _run(solve):
@@ -31,14 +38,31 @@ def _run(solve):
     return out
 
 
-def build_data():
-    solve_ae, ae_label, meta = load_winner()
-    rr_path = os.path.join(HERE, "run_results.json")
-    rr = json.load(open(rr_path)) if os.path.exists(rr_path) else {}
+def _history(engine, meta):
+    """The score-progression + winning code for one evolution engine."""
+    path = os.path.join(HERE, ENGINES[engine]["results"])
+    rr = json.load(open(path)) if os.path.exists(path) else {}
     result, steps, seed = rr.get("result", {}), rr.get("steps", []), rr.get("seed", {})
+    return {
+        "model": meta.get("model", "—"),
+        "usedSeed": meta.get("usedSeed", True),
+        "seedScore": seed.get("score"),
+        "steps": [{"n": s["n"], "score": s["score"], "t": s.get("t", 0)} for s in steps],
+        "bestScore": result.get("bestScore"),
+        "bestBlock": result.get("bestBlock", ""),
+        "diff": result.get("diff", ""),
+        "candidates": result.get("stats", {}).get("evaluatedCandidatesCount"),
+        "inputTokens": result.get("stats", {}).get("inputTokenCount"),
+        "outputTokens": result.get("stats", {}).get("outputTokenCount"),
+    }
 
-    methods = {"naive": _run(initial_program.solve), "ortools": None,
-               "alphaevolve": _run(solve_ae)}
+
+def build_data():
+    solvers, metas = {"naive": initial_program.solve}, {}
+    for engine in EVOLVERS:
+        solvers[engine], _label, metas[engine] = load_engine(engine)
+
+    methods = {k: _run(fn) for k, fn in solvers.items()}
     ort = baseline_ortools.run_all(time_limit_s=2)
     methods["ortools"] = [{"routes": r["routes"], "distance": r["distance"],
                            "runtime_ms": r["runtime"] * 1000, "feasible": r["feasible"],
@@ -66,19 +90,23 @@ def build_data():
 
     summ = {m: summary(m) for m in methods}
     or_tot = summ["ortools"]["total"] or 1
-    summ["gap_ae_pct"] = round((summ["alphaevolve"]["total"] - or_tot) / or_tot * 100, 2)
-    summ["gap_naive_pct"] = round((summ["naive"]["total"] - or_tot) / or_tot * 100, 2)
+    # gap vs OR-Tools, in percent — negative means shorter routes than the solver
+    for m in methods:
+        summ[m]["gap_pct"] = round((summ[m]["total"] - or_tot) / or_tot * 100, 2)
+    # kept for older report/HTML consumers
+    summ["gap_ae_pct"] = summ["alphaevolve"]["gap_pct"]
+    summ["gap_naive_pct"] = summ["naive"]["gap_pct"]
 
+    evolution = {e: _history(e, metas[e]) for e in EVOLVERS}
     return {
-        "meta": {"model": meta.get("model", "gemini-3.5-flash"),
-                 "problem": "Capacitated Vehicle Routing (CVRP)",
-                 "inputTokens": result.get("stats", {}).get("inputTokenCount"),
-                 "outputTokens": result.get("stats", {}).get("outputTokenCount"),
-                 "candidates": result.get("stats", {}).get("evaluatedCandidatesCount"),
-                 "aeLabel": ae_label},
+        "meta": {"problem": "Capacitated Vehicle Routing (CVRP)",
+                 "methods": list(METHODS),
+                 "model": evolution["alphaevolve"]["model"],
+                 "inputTokens": evolution["alphaevolve"]["inputTokens"],
+                 "outputTokens": evolution["alphaevolve"]["outputTokens"],
+                 "candidates": evolution["alphaevolve"]["candidates"]},
         "coordMax": cvrp.COORD_MAX, "instances": instances, "summary": summ,
-        "evolution": {"seedScore": seed.get("score"),
-                      "steps": [{"n": s["n"], "score": s["score"], "t": s["t"]} for s in steps],
-                      "bestScore": result.get("bestScore"),
-                      "bestBlock": result.get("bestBlock", ""), "diff": result.get("diff", "")},
+        "engines": evolution,
+        # back-compat: the Dashboard's original single-engine panels
+        "evolution": evolution["alphaevolve"],
     }

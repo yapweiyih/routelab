@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RouteLab — Naive vs OR-Tools vs AlphaEvolve</title>
+<title>RouteLab — Naive vs OR-Tools vs AlphaEvolve vs OpenEvolve</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script type="importmap">
@@ -12,7 +12,8 @@
 </script>
 <style>
   :root { color-scheme: dark;
-    --naive:#f87171; --ortools:#38bdf8; --ae:#22c55e; --bg:#0b1020; --panel:#111a2e; --line:#24314d; }
+    --naive:#f87171; --ortools:#38bdf8; --ae:#22c55e; --oe:#f59e0b;
+    --bg:#0b1020; --panel:#111a2e; --line:#24314d; }
   * { box-sizing:border-box; }
   body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #16223f 0%, var(--bg) 60%);
          color:#e2e8f0; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; }
@@ -36,12 +37,12 @@
   .wrap { max-width:1180px; margin:0 auto; padding:22px 20px 90px; }
   /* ---- ELI5 explainer ---- */
   .eli5 { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px 20px; margin-bottom:8px; }
-  .e-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:12px 0; }
+  .e-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin:12px 0; }
   .e-card { background:#0d1526; border:1px solid var(--line); border-left:4px solid var(--c,#334155);
     border-radius:12px; padding:12px 14px; }
   .e-card h3 { margin:0 0 6px; font-size:14px; } .e-card p { margin:0; font-size:12.8px; color:#cbd5e1; }
   /* ---- dashboard ---- */
-  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:20px 0; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; margin:20px 0; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; position:relative; overflow:hidden; }
   .card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c); }
   .card .name { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:#cbd5e1; }
@@ -55,7 +56,7 @@
   .seg button.active { background:#2563eb; border-color:#2563eb; font-weight:600; }
   input[type=range]{ accent-color:#38bdf8; }
   label.tog { font-size:13px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
-  .scenes { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:14px; }
+  .scenes { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:14px; }
   .scene { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px; }
   .scene h3 { margin:2px 0 8px; font-size:14px; display:flex; align-items:center; gap:8px; }
   .scene canvas { width:100%; height:280px; display:block; border-radius:8px; background:#070b16; }
@@ -90,8 +91,10 @@
   details.rules summary { cursor:pointer; font-weight:600; font-size:13px; color:#cbd5e1; }
   details.rules ul { margin:8px 0 2px; padding-left:18px; font-size:12.5px; color:#cbd5e1; }
   details.rules li { margin:4px 0; } details.rules b { color:#e2e8f0; }
-  #methodSel button, #whMethodSel button { flex:1; font-weight:600; }
+  /* four algorithms in a 330px panel: wrap into a 2x2 grid rather than squeezing */
+  #methodSel button, #whMethodSel button { flex:1 1 44%; font-weight:600; padding:7px 6px; }
   #methodSel button.active, #whMethodSel button.active { background:#7c3aed; border-color:#7c3aed; }
+  #codeSel button.active { background:#2563eb; border-color:#2563eb; font-weight:600; }
   .banner { margin:10px 0 4px; padding:8px 10px; border-radius:9px; background:#2b1d52; border:1px solid #7c3aed;
     font-size:13px; font-weight:700; display:flex; align-items:center; gap:8px; }
   .legend .lg-title { font-size:12px; color:#94a3b8; margin:8px 0 4px; }
@@ -107,7 +110,7 @@
 </style></head>
 <body>
 <header class="top">
-  <div class="brand">🧬 RouteLab <span class="sub">Vehicle Routing — Naive · OR-Tools · AlphaEvolve</span></div>
+  <div class="brand">🧬 RouteLab <span class="sub">Vehicle Routing — Naive · OR-Tools · AlphaEvolve · OpenEvolve</span></div>
   <nav class="tabs">
     <button data-tab="dash" class="active">📊 Dashboard</button>
     <button data-tab="map">🇮🇩 Live Map</button>
@@ -140,7 +143,14 @@
         <h3>🧬 AlphaEvolve</h3>
         <p>Rather than solve one problem, an LLM <b>evolves a reusable strategy (code)</b> graded by a
         judge. The evolved heuristic runs in milliseconds on <i>any</i> problem — here nearly matching
-        OR-Tools while being ~1000× faster.</p>
+        OR-Tools while being ~1000× faster. Runs on <b>Google's hosted service</b>.</p>
+      </div>
+      <div class="e-card" style="--c:var(--oe)">
+        <h3>🧪 OpenEvolve</h3>
+        <p>The <b>open-source</b> take on the same idea (<code>pip install openevolve</code>): it runs
+        on your machine against any LLM endpoint, and keeps a <b>grid of diverse good programs</b>
+        (MAP-Elites, on islands) instead of one champion. Same seed, same judge — so the score
+        difference is the <i>engine</i>, not the problem.</p>
       </div>
     </div>
     <p class="muted" style="font-size:12.5px;margin:6px 0 0">How to read this: each
@@ -165,10 +175,11 @@
   <h2>Total distance across all instances (shorter = better)</h2>
   <div class="bars" id="bars"></div>
 
-  <h2>AlphaEvolve score progression (how the heuristic improved)</h2>
+  <h2>Score progression — how each engine improved its heuristic</h2>
   <div id="spark"></div>
 
-  <h2>The heuristic AlphaEvolve evolved</h2>
+  <h2>The evolved heuristics</h2>
+  <div class="row seg" id="codeSel" style="margin-bottom:10px"></div>
   <pre><code class="language-python" id="code"></code></pre>
 
   <div class="drop" id="drop">⤓ Drop a <b>viz_data.json</b> here (or click) to load a different run</div>
@@ -179,7 +190,7 @@
 <section id="tab-map" class="tab"><div class="maplayout">
   <div class="panel">
     <h1>🇮🇩 Drop your own stops</h1>
-    <div class="muted">Place a depot and stops on real Jakarta roads, then solve with all three methods.</div>
+    <div class="muted">Place a depot and stops on real Jakarta roads, then solve with all four methods.</div>
     <details class="rules">
       <summary>ℹ️ How it works & the rules</summary>
       <ul>
@@ -215,6 +226,7 @@
         <button data-m="naive">🐌 Naive</button>
         <button data-m="ortools">🧭 OR-Tools</button>
         <button data-m="alphaevolve" class="active">🧬 AlphaEvolve</button>
+        <button data-m="openevolve">🧪 OpenEvolve</button>
       </div>
       <div class="banner" id="showing">🗺 Showing on map: —</div>
       <div class="legend" id="legend"></div>
@@ -267,6 +279,7 @@
         <button data-m="naive">🐌 Naive</button>
         <button data-m="ortools">🧭 OR-Tools</button>
         <button data-m="alphaevolve" class="active">🧬 AlphaEvolve</button>
+        <button data-m="openevolve">🧪 OpenEvolve</button>
       </div>
       <div class="banner" id="whShowing">🏬 Showing on floor: —</div>
       <div class="row">
@@ -288,12 +301,21 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 let DATA = __DATA__;
-const COLORS = { naive:'#f87171', ortools:'#38bdf8', alphaevolve:'#22c55e' };
-const LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve' };
+// Method identity lives in ONE place; every panel below is generated from it, so adding
+// a fifth engine later means adding one entry here (plus a colour var in :root).
+const COLORS = { naive:'#f87171', ortools:'#38bdf8', alphaevolve:'#22c55e', openevolve:'#f59e0b' };
+const LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve', openevolve:'OpenEvolve' };
+const METHODS = ['naive','ortools','alphaevolve','openevolve'];
+const EVOLVERS = ['alphaevolve','openevolve'];
 const ROUTE_PALETTE = [0x38bdf8,0xf472b6,0x22c55e,0xf59e0b,0xa78bfa,0xfb7185,0x2dd4bf,0xfacc15];
 const SUB = 14, DURATION = 3.2;
-const state = { inst:0, playing:false, p:0, speed:1, show:{naive:true,ortools:true,alphaevolve:true} };
+const state = { inst:0, playing:false, p:0, speed:1, code:'alphaevolve',
+                show:Object.fromEntries(METHODS.map(k=>[k,true])) };
 const scenes = {};
+// An engine that has never been run falls back to the seed heuristic server-side; say so
+// rather than quietly showing numbers identical to Naive.
+const engine = k => (DATA.engines||{})[k] || {};
+const isSeed = k => EVOLVERS.includes(k) && engine(k).usedSeed !== false;
 
 class RouteScene {
   constructor(canvas, key){
@@ -360,20 +382,23 @@ class RouteScene {
 const fmt = (n)=> n==null? '—' : (Math.round(n*10)/10).toLocaleString();
 
 function renderMeta(){
-  const m = DATA.meta;
-  document.getElementById('metachips').innerHTML =
-    `<span class="chip">model: ${m.model}</span><span class="chip">${DATA.instances.length} instances</span>`+
-    (m.candidates?`<span class="chip">${m.candidates} candidates evolved</span>`:'')+
-    (m.outputTokens?`<span class="chip">${(+m.outputTokens).toLocaleString()} output tokens</span>`:'');
+  const chips = [`<span class="chip">${DATA.instances.length} instances</span>`];
+  for(const k of EVOLVERS){
+    const e = engine(k);
+    chips.push(`<span class="chip"><span class="dot" style="background:${COLORS[k]}"></span> ${LABELS[k]}: `+
+      (isSeed(k) ? 'not run yet (using seed)' : `${e.model||'—'}${e.candidates?` · ${e.candidates} candidates`:''}`)+`</span>`);
+  }
+  document.getElementById('metachips').innerHTML = chips.join('');
 }
 function renderCards(){
-  const s = DATA.summary, best = Math.min(s.naive.total, s.ortools.total, s.alphaevolve.total);
-  document.getElementById('cards').innerHTML = ['naive','ortools','alphaevolve'].map(k=>{
-    const d = s[k], gap = k==='ortools'? null : (k==='naive'? s.gap_naive_pct : s.gap_ae_pct), win = d.total===best;
+  const s = DATA.summary, best = Math.min(...METHODS.map(k=>s[k].total));
+  document.getElementById('cards').innerHTML = METHODS.map(k=>{
+    const d = s[k], gap = k==='ortools'? null : d.gap_pct, win = d.total===best;
     return `<div class="card" style="--c:${COLORS[k]}">${win?'<span class="tag win">shortest</span>':''}
       <div class="name" style="color:${COLORS[k]}">${LABELS[k]}</div><div class="dist">${fmt(d.total)}</div>
       <div class="sub">total distance · ${d.time_ms<10?d.time_ms.toFixed(2):Math.round(d.time_ms)} ms total`+
-      (gap==null?' · baseline':` · ${gap>0?'+':''}${gap}% vs OR-Tools`)+`</div></div>`;
+      (gap==null?' · baseline':` · ${gap>0?'+':''}${gap}% vs OR-Tools`)+
+      (isSeed(k)?' · <span style="color:#f59e0b">not evolved yet</span>':'')+`</div></div>`;
   }).join('');
 }
 function renderControls(){
@@ -383,7 +408,7 @@ function renderControls(){
     state.inst = +b.dataset.i; state.p = 0; state.playing = true;
     document.querySelectorAll('#instSel button').forEach(x=>x.classList.toggle('active', x===b));
     loadInstance(); document.getElementById('play').textContent='⏸ Pause'; };
-  document.getElementById('methTogs').innerHTML = ['naive','ortools','alphaevolve'].map(k=>
+  document.getElementById('methTogs').innerHTML = METHODS.map(k=>
     `<label class="tog"><input type="checkbox" data-k="${k}" checked><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</label>`).join(' ');
   document.getElementById('methTogs').onchange = (e)=>{ state.show[e.target.dataset.k] = e.target.checked; layoutScenes(); };
   document.getElementById('play').onclick = ()=>{ if(state.p>=1) state.p=0; state.playing = !state.playing;
@@ -392,7 +417,7 @@ function renderControls(){
 }
 function layoutScenes(){
   const host = document.getElementById('scenes'); host.innerHTML='';
-  const shown = ['naive','ortools','alphaevolve'].filter(k=>state.show[k]);
+  const shown = METHODS.filter(k=>state.show[k]);
   host.style.gridTemplateColumns = `repeat(${Math.max(1,shown.length)},1fr)`;
   for(const k of shown){ const div = document.createElement('div'); div.className='scene';
     div.innerHTML = `<h3><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</h3>
@@ -404,25 +429,47 @@ function layoutScenes(){
 function loadInstance(){ const inst = DATA.instances[state.inst];
   for(const k in scenes){ scenes[k].resize(); scenes[k].setInstance(inst); } }
 function renderBars(){
-  const s = DATA.summary, max = Math.max(s.naive.total, s.ortools.total, s.alphaevolve.total);
-  document.getElementById('bars').innerHTML = ['naive','ortools','alphaevolve'].map(k=>{ const d = s[k];
+  const s = DATA.summary, max = Math.max(...METHODS.map(k=>s[k].total));
+  document.getElementById('bars').innerHTML = METHODS.map(k=>{ const d = s[k];
     return `<div class="bar"><span style="color:${COLORS[k]}">${LABELS[k]}</span>
       <div class="track"><div class="fill" style="width:${d.total/max*100}%;background:${COLORS[k]}"></div></div>
       <span style="text-align:right">${fmt(d.total)}</span></div>`; }).join('');
 }
-function renderSpark(){
-  const ev = DATA.evolution, pts = [{n:'seed',v:ev.seedScore||0}].concat((ev.steps||[]).map(s=>({n:'#'+s.n, v:s.score})));
+function sparkSvg(key){
+  const ev = engine(key);
+  const pts = [{n:'seed',v:ev.seedScore||0}].concat((ev.steps||[]).map(s=>({n:'#'+s.n, v:s.score})));
   const W=520,H=120,pad=26, n=Math.max(1,pts.length), bw=(W-2*pad)/n*0.62, mx=Math.max(0.001,...pts.map(p=>p.v));
   const bars = pts.map((p,i)=>{ const x=pad+(W-2*pad)*(i+0.5)/n - bw/2, h=(H-2*pad)*Math.max(0,p.v/mx), y=H-pad-h;
-    const c = i===0? '#64748b' : (p.v>=(ev.bestScore||1)-1e-9?'#22c55e':'#38bdf8');
+    const c = i===0? '#64748b' : (p.v>=(ev.bestScore||1)-1e-9?COLORS[key]:'#38bdf8');
     return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${c}"><title>${p.n}: ${p.v}</title></rect>`+
       `<text x="${(x+bw/2).toFixed(1)}" y="${H-pad+13}" text-anchor="middle" font-size="10" fill="#94a3b8">${p.n}</text>`; }).join('');
-  document.getElementById('spark').innerHTML =
-    `<svg class="spark" viewBox="0 0 ${W} ${H}"><line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#334155"/>${bars}</svg>
-     <div class="muted" style="font-size:12px">grey = seed · green = best. Score = NN/(NN+dist); 0.5 = matches nearest-neighbour, higher = shorter.</div>`;
+  const head = `<h3 style="margin:0 0 4px;font-size:14px"><span class="dot" style="background:${COLORS[key]}"></span>
+    ${LABELS[key]} <span class="muted" style="font-weight:400">${isSeed(key)
+      ? '— not run yet' : `— ${ev.seedScore} → <b style="color:${COLORS[key]}">${ev.bestScore}</b>`}</span></h3>`;
+  if(isSeed(key)) return `<div class="scene">${head}<div class="muted" style="font-size:12.5px;padding:14px 4px">
+    No run on disk. Generate one with <code>uv run python ${key==='openevolve'?'run_openevolve.py':'run_cloud.py'}</code>,
+    then restart the server.</div></div>`;
+  return `<div class="scene">${head}
+    <svg class="spark" viewBox="0 0 ${W} ${H}"><line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#334155"/>${bars}</svg></div>`;
 }
-function renderCode(){ const el = document.getElementById('code');
-  el.textContent = (DATA.evolution.bestBlock || '(no evolved code found)'); if(window.hljs) hljs.highlightElement(el); }
+function renderSpark(){
+  document.getElementById('spark').innerHTML =
+    `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+       ${EVOLVERS.map(sparkSvg).join('')}</div>
+     <div class="muted" style="font-size:12px;margin-top:8px">grey = seed · coloured = that engine's best.
+     Score = NN/(NN+dist); 0.5 = matches nearest-neighbour, higher = shorter. Both engines are graded by the
+     <b>same</b> evaluator on the <b>same</b> instances.</div>`;
+}
+function renderCode(){
+  document.getElementById('codeSel').innerHTML = EVOLVERS.map(k=>
+    `<button data-k="${k}" class="${k===state.code?'active':''}">${k==='openevolve'?'🧪':'🧬'} ${LABELS[k]}</button>`).join('');
+  const ev = engine(state.code), el = document.getElementById('code');
+  el.textContent = ev.bestBlock || `(${LABELS[state.code]} has not been run yet — no evolved code on disk)`;
+  el.removeAttribute('data-highlighted'); el.className = 'language-python';
+  if(window.hljs) hljs.highlightElement(el);
+}
+document.getElementById('codeSel').onclick = e=>{ const b=e.target.closest('button'); if(!b) return;
+  state.code = b.dataset.k; renderCode(); };
 
 let last = performance.now();
 function tick(now){ const dt = (now-last)/1000; last = now;
@@ -449,8 +496,12 @@ renderAll(); requestAnimationFrame(tick);
 
 <!-- ================= LIVE MAP SCRIPT (Google Maps) ================= -->
 <script>
-const M_LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve' };
-const M_ICONS  = { naive:'🐌', ortools:'🧭', alphaevolve:'🧬' };
+const M_KEYS   = ['naive','ortools','alphaevolve','openevolve'];
+const M_LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve', openevolve:'OpenEvolve' };
+const M_ICONS  = { naive:'🐌', ortools:'🧭', alphaevolve:'🧬', openevolve:'🧪' };
+// True when an engine has no evolved heuristic on disk yet, so it is really running the
+// seed and its numbers will match Naive. `meta` is the `meta` block of a /solve response.
+const M_SEED = (meta, k) => !!((meta.engines||{})[k]||{}).usedSeed;
 const M_PALETTE = ['#38bdf8','#f472b6','#22c55e','#f59e0b','#a78bfa','#fb7185','#2dd4bf','#facc15'];
 const JKT = { lat:-6.1754, lng:106.8272 };
 const STAR='M0,-11 L3.2,-3.4 11,-3.4 4.9,1.3 7.1,9 0,4.4 -7.1,9 -4.9,1.3 -11,-3.4 -3.2,-3.4 Z';
@@ -520,6 +571,13 @@ async function solve(){
 }
 function updateShowing(){ document.getElementById('showing').innerHTML =
   `🗺 Showing on map: <span style="color:#c4b5fd">${M_ICONS[shown]} ${M_LABELS[shown]}</span>`; }
+// "AlphaEvolve gemini-3.5-flash · OpenEvolve not run yet" — which heuristic each engine ran.
+function engineLine(meta){
+  return ['alphaevolve','openevolve'].map(k=>{
+    const e = (meta.engines||{})[k]||{};
+    return `${M_LABELS[k]} ${e.usedSeed===false ? (e.model||'—') : 'not run yet (seed)'}`;
+  }).join(' · ');
+}
 function renderLegend(){
   const el=document.getElementById('legend'); if(!results){ el.innerHTML=''; return; }
   const res=results.methods[shown], Q=results.meta.Q, info=res.routes_info||[];
@@ -530,16 +588,18 @@ function renderLegend(){
 }
 function renderResults(){
   document.getElementById('results').style.display='block';
-  const m=results.methods, or=m.ortools.distance_km, hasDur = ['naive','ortools','alphaevolve'].some(k=>m[k].duration_min!=null);
-  const best = Math.min(...['naive','ortools','alphaevolve'].map(k=>m[k].distance_km||Infinity));
-  const rows=['naive','ortools','alphaevolve'].map(k=>{ const d=m[k];
+  const m=results.methods, meta=results.meta, or=m.ortools.distance_km;
+  const hasDur = M_KEYS.some(k=>m[k].duration_min!=null);
+  const best = Math.min(...M_KEYS.map(k=>m[k].distance_km||Infinity));
+  const rows=M_KEYS.map(k=>{ const d=m[k];
     const gap = (k==='ortools'||!d.distance_km||!or)?'—':((d.distance_km-or)/or*100>=0?'+':'')+((d.distance_km-or)/or*100).toFixed(1)+'%';
     const col=(gap!=='—'&&parseFloat(gap)<=0)?'#22c55e':'#f87171';
     const winner = d.distance_km===best ? 'font-weight:700' : '', hl = k===shown ? 'background:rgba(124,58,237,.15)' : '';
-    return `<tr style="${hl}"><td>${M_ICONS[k]} ${M_LABELS[k]}</td><td style="${winner}">${d.distance_km??'—'}</td>${hasDur?`<td>${d.duration_min??'—'}</td>`:''}
+    const seed = M_SEED(meta,k) ? '<span title="this engine has not been run — it is using the seed heuristic" style="color:#f59e0b"> ⚠</span>' : '';
+    return `<tr style="${hl}"><td>${M_ICONS[k]} ${M_LABELS[k]}${seed}</td><td style="${winner}">${d.distance_km??'—'}</td>${hasDur?`<td>${d.duration_min??'—'}</td>`:''}
       <td>${d.runtime_ms<10?d.runtime_ms:Math.round(d.runtime_ms)}</td><td>${d.vehicles}</td><td style="color:${col}">${gap}</td></tr>`; }).join('');
   document.getElementById('tbl').innerHTML = `<tr><th>algorithm</th><th>km</th>${hasDur?'<th>min</th>':''}<th>ms</th><th>veh</th><th>gap</th></tr>${rows}`;
-  document.getElementById('metaline').textContent = `model ${results.meta.model} · ${results.meta.N} stops · K=${results.meta.K} Q=${results.meta.Q} · `+
+  document.getElementById('metaline').textContent = engineLine(meta) + ` · ${meta.N} stops · K=${meta.K} Q=${meta.Q} · `+
     (results.mode==='driving'?'real road distances':'straight-line distances');
   document.getElementById('warn').textContent = results.warning || ''; updateShowing(); renderLegend();
 }
@@ -673,18 +733,19 @@ function whRenderLegend(){
 }
 function whRenderResults(){
   whStopWalk(); whEl('whResults').style.display='block';
-  const m=WH.results.methods, or=m.ortools.distance_m;
-  const best=Math.min(...['naive','ortools','alphaevolve'].map(k=>m[k].distance_m||Infinity));
-  const rows=['naive','ortools','alphaevolve'].map(k=>{ const d=m[k];
+  const m=WH.results.methods, meta=WH.results.meta, or=m.ortools.distance_m;
+  const best=Math.min(...M_KEYS.map(k=>m[k].distance_m||Infinity));
+  const rows=M_KEYS.map(k=>{ const d=m[k];
     const gap=(k==='ortools'||!d.distance_m||!or)?'—':((d.distance_m-or)/or*100>=0?'+':'')+((d.distance_m-or)/or*100).toFixed(1)+'%';
     const col=(gap!=='—'&&parseFloat(gap)<=0)?'#22c55e':'#f87171';
     const winner=d.distance_m===best?'font-weight:700':'', hl=k===WH.shown?'background:rgba(124,58,237,.15)':'';
-    return `<tr style="${hl}"><td>${M_ICONS[k]} ${M_LABELS[k]}</td><td style="${winner}">${d.distance_m??'—'}</td>
+    const seed=M_SEED(meta,k)?'<span title="this engine has not been run — it is using the seed heuristic" style="color:#f59e0b"> ⚠</span>':'';
+    return `<tr style="${hl}"><td>${M_ICONS[k]} ${M_LABELS[k]}${seed}</td><td style="${winner}">${d.distance_m??'—'}</td>
       <td>${d.duration_min??'—'}</td><td>${d.runtime_ms<10?d.runtime_ms:Math.round(d.runtime_ms)}</td>
       <td>${d.trips}</td><td style="color:${col}">${gap}</td></tr>`; }).join('');
   whEl('whTbl').innerHTML=`<tr><th>algorithm</th><th>m</th><th>min</th><th>ms</th><th>trips</th><th>gap</th></tr>${rows}`;
-  whEl('whMeta').textContent=`model ${WH.results.meta.model} · ${WH.results.meta.N} items · max trips ${WH.results.meta.K} · `+
-    `capacity ${WH.results.meta.Q} · seed ${WH.seed} · true aisle-walking distances`;
+  whEl('whMeta').textContent=engineLine(meta)+` · ${meta.N} items · max trips ${meta.K} · `+
+    `capacity ${meta.Q} · seed ${WH.seed} · true aisle-walking distances`;
   whEl('whShowing').innerHTML=`🏬 Showing on floor: <span style="color:#c4b5fd">${M_ICONS[WH.shown]} ${M_LABELS[WH.shown]}</span>`;
   whEl('whWalked').textContent='0 m'; whRenderLegend();
 }

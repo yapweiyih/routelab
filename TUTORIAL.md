@@ -388,8 +388,47 @@ Three things make or break a run:
 
 ---
 
+## 5b. The open-source alternative: OpenEvolve 🧪
+
+Everything above is the **hosted** flavour. There is also an open-source implementation of the same
+idea — [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve) (`pip install
+openevolve`) — and `tutorial2/` runs **both** on the identical problem so you can see the
+difference. Same seed program, same evaluator, same brief; only the engine changes.
+
+The mental model transfers one-for-one, but who drives the loop flips:
+
+| | AlphaEvolve (hosted) | OpenEvolve (library) |
+|---|---|---|
+| The loop | **you** poll `acquirePrograms`, score, `submitProgramsEvaluations` | **it** calls your `evaluate(program_path)` |
+| Where it runs | Google Cloud, via `discoveryengine` | your machine |
+| LLM | Gemini models chosen in `generationSettings` | any OpenAI-compatible endpoint (Gemini, OpenAI, Ollama, vLLM…) |
+| Auth | `gcloud auth application-default login` + IAM | one API key |
+| Population | parent sampling / Pareto config | **MAP-Elites** grid over feature dimensions, split across **islands** that migrate their best periodically |
+| Failure feedback | the score you submit | the score **plus artifacts** — stderr, rejection reasons — pasted into the next prompt as "Previous Execution Feedback" |
+| Reproducibility | — | `random_seed: 42` throughout |
+
+Two things carry over unchanged and are worth noticing:
+
+1. **The same `# EVOLVE-BLOCK-START` / `# EVOLVE-BLOCK-END` markers.** Both engines only rewrite
+   what is between them, so one `initial_program.py` seeds both.
+2. **The evaluator is still the whole game.** OpenEvolve's contract is a module-level
+   `evaluate(program_path)` returning a metrics dict (higher = better) — the same "tape measure,
+   never let the LLM grade itself" discipline from §4.2.
+
+One thing that does *not* carry over: with AlphaEvolve you can submit a huge negative score to
+reject a candidate. OpenEvolve **bins** metric values into its MAP-Elites grid, so one `-100000`
+collapses every other program into a single bin. Clamp failures to `0.0` and put the reason in an
+artifact instead — which is strictly better anyway, because the next prompt then says
+*"infeasible on vrp-03: customers not served exactly once"* rather than just showing a bad number.
+
+See [`tutorial2/README.md`](tutorial2/README.md) for the runnable version
+(`uv run python -u run_openevolve.py`).
+
+---
+
 ## 6. Where to go next 📚
 
+- OpenEvolve (open-source): <https://github.com/algorithmicsuperintelligence/openevolve>
 - Overview: <https://docs.cloud.google.com/gemini/enterprise/docs/alphaevolve/developer-guide/overview>
 - Get started (setup/IAM): `.../developer-guide/get-started`
 - Evaluator patterns & scoring: `.../developer-guide/evaluator-implementation-patterns`
