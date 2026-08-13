@@ -23,7 +23,9 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # evaluator runs anywhere
+sys.path.insert(
+    0, os.path.dirname(os.path.abspath(__file__))
+)  # evaluator runs anywhere
 
 import evaluator  # noqa: E402  (needs the sys.path line above)
 
@@ -38,7 +40,9 @@ def _trace(record):
     if not path:
         return
     try:
-        with open(path, "a") as fh:  # single small write => safe across worker processes
+        with open(
+            path, "a"
+        ) as fh:  # single small write => safe across worker processes
             fh.write(json.dumps(record) + "\n")
     except OSError:
         pass  # tracing is best-effort; never fail an evaluation over it
@@ -70,7 +74,9 @@ def evaluate(program_path):
 
 
 if __name__ == "__main__":
-    seed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "initial_program.py")
+    seed = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "initial_program.py"
+    )
     res = evaluate(sys.argv[1] if len(sys.argv) > 1 else seed)
     print("metrics:", res.metrics)
     print("artifacts:", res.artifacts)

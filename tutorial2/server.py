@@ -62,6 +62,7 @@ KY = 110.574
 MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
 ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
+
 def load_env():
     """Real environment first, then ../.env as a fallback.
 
@@ -557,7 +558,9 @@ def main():
     print(f"AlphaEvolve heuristic in use: {AE_LABEL}")
     print(f"OpenEvolve  heuristic in use: {OE_LABEL}")
     if OE_META.get("usedSeed"):
-        print("  (run `uv run python run_openevolve.py` to evolve one — see .env.example)")
+        print(
+            "  (run `uv run python run_openevolve.py` to evolve one — see .env.example)"
+        )
     print("Building dashboard comparison data (runs OR-Tools on all instances)…")
     viz()  # warm the cache so the first page load is instant
     print(

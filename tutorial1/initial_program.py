@@ -2,6 +2,7 @@
 # The STARTING program AlphaEvolve is given. Only the code between the
 # EVOLVE-BLOCK markers may be rewritten; everything else is frozen.
 
+
 def solve(numbers):
     """Pick a subset of `numbers` whose sum is as close to 100 as possible
     WITHOUT going over 100. Returns the chosen subset (a list)."""

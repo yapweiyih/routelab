@@ -32,29 +32,42 @@ def solve(numbers):
 # naive baseline from initial_program.py; later generations are progressively
 # smarter heuristics — the kind of mutations AlphaEvolve discovers.
 CANDIDATES = [
-    ("gen0: baseline (take first number)", textwrap.indent(
-        'chosen = [numbers[0]]\n'
-        'return chosen', "    ")),
-
-    ("gen1: take the single largest that fits", textwrap.indent(
-        'fits = [n for n in numbers if n <= 100]\n'
-        'return [max(fits)] if fits else []', "    ")),
-
-    ("gen2: greedy — add biggest-first while it still fits", textwrap.indent(
-        'chosen, total = [], 0\n'
-        'for n in sorted(numbers, reverse=True):\n'
-        '    if total + n <= 100:\n'
-        '        chosen.append(n); total += n\n'
-        'return chosen', "    ")),
-
-    ("gen3: exact DP — best subset with sum <= 100", textwrap.indent(
-        'best = {0: []}\n'
-        'for n in numbers:\n'
-        '    for s in sorted(list(best), reverse=True):\n'
-        '        if s + n <= 100 and (s + n) not in best:\n'
-        '            best[s + n] = best[s] + [n]\n'
-        'top = max(best)\n'
-        'return best[top]', "    ")),
+    (
+        "gen0: baseline (take first number)",
+        textwrap.indent("chosen = [numbers[0]]\n" "return chosen", "    "),
+    ),
+    (
+        "gen1: take the single largest that fits",
+        textwrap.indent(
+            "fits = [n for n in numbers if n <= 100]\n"
+            "return [max(fits)] if fits else []",
+            "    ",
+        ),
+    ),
+    (
+        "gen2: greedy — add biggest-first while it still fits",
+        textwrap.indent(
+            "chosen, total = [], 0\n"
+            "for n in sorted(numbers, reverse=True):\n"
+            "    if total + n <= 100:\n"
+            "        chosen.append(n); total += n\n"
+            "return chosen",
+            "    ",
+        ),
+    ),
+    (
+        "gen3: exact DP — best subset with sum <= 100",
+        textwrap.indent(
+            "best = {0: []}\n"
+            "for n in numbers:\n"
+            "    for s in sorted(list(best), reverse=True):\n"
+            "        if s + n <= 100 and (s + n) not in best:\n"
+            "            best[s + n] = best[s] + [n]\n"
+            "top = max(best)\n"
+            "return best[top]",
+            "    ",
+        ),
+    ),
 ]
 
 
@@ -112,8 +125,10 @@ def main():
 
     base_score = next(s for s, n, _, _ in leaderboard if n.startswith("gen0"))
     print("\n" + "=" * 68)
-    print(f"Result: closeness {base_score}  ->  {best_score}  "
-          f"(+{round((best_score - base_score), 4)})")
+    print(
+        f"Result: closeness {base_score}  ->  {best_score}  "
+        f"(+{round((best_score - base_score), 4)})"
+    )
     print("=" * 68)
 
 

@@ -23,8 +23,10 @@ def load_solve(program_path):
 
 
 def _penalty(reason, score=-100000):
-    return {"scores": {"scores": [{"metric": METRIC, "score": score}]},
-            "insights": {"insights": [{"label": "validation", "text": reason}]}}
+    return {
+        "scores": {"scores": [{"metric": METRIC, "score": score}]},
+        "insights": {"insights": [{"label": "validation", "text": reason}]},
+    }
 
 
 def score_program(program_path):
@@ -37,7 +39,7 @@ def score_program(program_path):
     for inst in cvrp.INSTANCES:
         try:
             routes = solve(copy.deepcopy(inst))  # deepcopy: a mutating candidate can't
-        except Exception as e:                   # corrupt the shared instance
+        except Exception as e:  # corrupt the shared instance
             return _penalty(f"runtime error on {inst['name']}: {e}")
 
         ok, reason = cvrp.feasible(routes, inst)
@@ -58,9 +60,15 @@ def score_program(program_path):
     score = round(sum(ratios) / len(ratios), 4)  # mean in [0,1]
     return {
         "scores": {"scores": [{"metric": METRIC, "score": score}]},
-        "insights": {"insights": [{"label": "verification",
-                                   "text": f"mean ratio={score}; per-instance "
-                                           f"(name,dist,ref,s)={per_instance}"}]},
+        "insights": {
+            "insights": [
+                {
+                    "label": "verification",
+                    "text": f"mean ratio={score}; per-instance "
+                    f"(name,dist,ref,s)={per_instance}",
+                }
+            ]
+        },
     }
 
 
@@ -71,6 +79,7 @@ def scalar(payload):
 
 if __name__ == "__main__":
     import os
+
     seed = os.path.join(os.path.dirname(__file__), "initial_program.py")
     payload = score_program(seed)
     print("seed score:", scalar(payload))

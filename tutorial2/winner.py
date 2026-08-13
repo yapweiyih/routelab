@@ -9,6 +9,7 @@ Each loader reads result.bestCode and imports its solve() function, falling back
 seed program when that engine hasn't been run yet — so the UI always has something to
 show. Shared by vizdata.py and server.py.
 """
+
 import json
 import os
 import tempfile

@@ -79,7 +79,9 @@ def render_html(run, brand="alphaevolve", metric="score"):
         bh = (H - 2 * pad) * max(0, min(1, v))
         y = H - pad - bh
         color = (
-            accent if v >= best - 1e-9 and v > base else ("#64748b" if i == 0 else "#38bdf8")
+            accent
+            if v >= best - 1e-9 and v > base
+            else ("#64748b" if i == 0 else "#38bdf8")
         )
         bars.append(
             f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="3" fill="{color}"><title>{e(lbl)}: {v}</title></rect>'

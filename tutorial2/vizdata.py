@@ -5,6 +5,7 @@ in each engine's evolution history (run_results.json, openevolve_results.json). 
 that hasn't been run yet falls back to the seed heuristic, so this always produces data.
 Used by server.py.
 """
+
 import copy
 import json
 import os
@@ -33,8 +34,15 @@ def _run(solve):
             dist = cvrp.total_distance(routes, inst["coords"]) if ok else None
         except Exception:
             routes, rt, ok, dist = [], (time.perf_counter() - t0) * 1000, False, None
-        out.append({"routes": routes, "distance": dist, "runtime_ms": rt,
-                    "feasible": ok, "vehicles": len([r for r in routes if r])})
+        out.append(
+            {
+                "routes": routes,
+                "distance": dist,
+                "runtime_ms": rt,
+                "feasible": ok,
+                "vehicles": len([r for r in routes if r]),
+            }
+        )
     return out
 
 
@@ -47,7 +55,9 @@ def _history(engine, meta):
         "model": meta.get("model", "—"),
         "usedSeed": meta.get("usedSeed", True),
         "seedScore": seed.get("score"),
-        "steps": [{"n": s["n"], "score": s["score"], "t": s.get("t", 0)} for s in steps],
+        "steps": [
+            {"n": s["n"], "score": s["score"], "t": s.get("t", 0)} for s in steps
+        ],
         "bestScore": result.get("bestScore"),
         "bestBlock": result.get("bestBlock", ""),
         "diff": result.get("diff", ""),
@@ -64,23 +74,42 @@ def build_data():
 
     methods = {k: _run(fn) for k, fn in solvers.items()}
     ort = baseline_ortools.run_all(time_limit_s=2)
-    methods["ortools"] = [{"routes": r["routes"], "distance": r["distance"],
-                           "runtime_ms": r["runtime"] * 1000, "feasible": r["feasible"],
-                           "vehicles": r["num_vehicles_used"]} for r in ort]
+    methods["ortools"] = [
+        {
+            "routes": r["routes"],
+            "distance": r["distance"],
+            "runtime_ms": r["runtime"] * 1000,
+            "feasible": r["feasible"],
+            "vehicles": r["num_vehicles_used"],
+        }
+        for r in ort
+    ]
 
     instances = []
     for i, inst in enumerate(cvrp.INSTANCES):
-        instances.append({
-            "name": inst["name"], "N": len(inst["coords"]) - 1,
-            "K": inst["num_vehicles"], "Q": inst["capacity"],
-            "coords": [[round(x, 2), round(y, 2)] for x, y in inst["coords"]],
-            "demands": inst["demands"], "ref": round(cvrp.REF[inst["name"]], 1),
-            "methods": {m: {**methods[m][i],
-                            "distance": (round(methods[m][i]["distance"], 1)
-                                         if methods[m][i]["distance"] else None),
-                            "runtime_ms": round(methods[m][i]["runtime_ms"], 3)}
-                        for m in methods},
-        })
+        instances.append(
+            {
+                "name": inst["name"],
+                "N": len(inst["coords"]) - 1,
+                "K": inst["num_vehicles"],
+                "Q": inst["capacity"],
+                "coords": [[round(x, 2), round(y, 2)] for x, y in inst["coords"]],
+                "demands": inst["demands"],
+                "ref": round(cvrp.REF[inst["name"]], 1),
+                "methods": {
+                    m: {
+                        **methods[m][i],
+                        "distance": (
+                            round(methods[m][i]["distance"], 1)
+                            if methods[m][i]["distance"]
+                            else None
+                        ),
+                        "runtime_ms": round(methods[m][i]["runtime_ms"], 3),
+                    }
+                    for m in methods
+                },
+            }
+        )
 
     def summary(m):
         tot = sum(x["methods"][m]["distance"] or 0 for x in instances)
@@ -99,13 +128,17 @@ def build_data():
 
     evolution = {e: _history(e, metas[e]) for e in EVOLVERS}
     return {
-        "meta": {"problem": "Capacitated Vehicle Routing (CVRP)",
-                 "methods": list(METHODS),
-                 "model": evolution["alphaevolve"]["model"],
-                 "inputTokens": evolution["alphaevolve"]["inputTokens"],
-                 "outputTokens": evolution["alphaevolve"]["outputTokens"],
-                 "candidates": evolution["alphaevolve"]["candidates"]},
-        "coordMax": cvrp.COORD_MAX, "instances": instances, "summary": summ,
+        "meta": {
+            "problem": "Capacitated Vehicle Routing (CVRP)",
+            "methods": list(METHODS),
+            "model": evolution["alphaevolve"]["model"],
+            "inputTokens": evolution["alphaevolve"]["inputTokens"],
+            "outputTokens": evolution["alphaevolve"]["outputTokens"],
+            "candidates": evolution["alphaevolve"]["candidates"],
+        },
+        "coordMax": cvrp.COORD_MAX,
+        "instances": instances,
+        "summary": summ,
         "engines": evolution,
         # back-compat: the Dashboard's original single-engine panels
         "evolution": evolution["alphaevolve"],

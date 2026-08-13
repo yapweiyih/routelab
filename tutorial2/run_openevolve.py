@@ -85,12 +85,21 @@ def read_trace():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--iterations", type=int, default=None,
-                    help="candidates to generate (overrides the YAML max_iterations)")
-    ap.add_argument("--model", default=None, help="model name (overrides OPENEVOLVE_MODEL)")
+    ap.add_argument(
+        "--iterations",
+        type=int,
+        default=None,
+        help="candidates to generate (overrides the YAML max_iterations)",
+    )
+    ap.add_argument(
+        "--model", default=None, help="model name (overrides OPENEVOLVE_MODEL)"
+    )
     ap.add_argument("--api-base", default=None, help="OpenAI-compatible endpoint URL")
-    ap.add_argument("--keep-output", action="store_true",
-                    help="keep openevolve_output/ (checkpoints, logs) from a previous run")
+    ap.add_argument(
+        "--keep-output",
+        action="store_true",
+        help="keep openevolve_output/ (checkpoints, logs) from a previous run",
+    )
     args = ap.parse_args()
 
     load_env()
@@ -147,9 +156,13 @@ def main():
         mc.api_base = api_base
         mc.name = model
 
-    print(f"\n### STEP 2 — evolve (MAP-Elites over islands; artifacts feed the next prompt)")
-    print(f"  iterations={args.iterations or cfg.max_iterations} "
-          f"islands={cfg.database.num_islands} population={cfg.database.population_size}")
+    print(
+        f"\n### STEP 2 — evolve (MAP-Elites over islands; artifacts feed the next prompt)"
+    )
+    print(
+        f"  iterations={args.iterations or cfg.max_iterations} "
+        f"islands={cfg.database.num_islands} population={cfg.database.population_size}"
+    )
     t0 = time.time()
     result = run_evolution(
         initial_program=SEED_PATH,
@@ -175,22 +188,30 @@ def main():
 
     steps = []
     for i, r in enumerate(rows, 1):
-        steps.append({
-            "n": i,
-            "t": int(r["t"] - t0),
-            "score": round(r["score"], 4),
-            "code": r["code"],
-            "block": report.evolve_block(r["code"]),
-            "valid": r["valid"],
-            "sub": f"t+{int(r['t'] - t0)}s · {'ok' if r['valid'] else 'rejected (infeasible)'}",
-            "insight": r["note"],
-        })
+        steps.append(
+            {
+                "n": i,
+                "t": int(r["t"] - t0),
+                "score": round(r["score"], 4),
+                "code": r["code"],
+                "block": report.evolve_block(r["code"]),
+                "valid": r["valid"],
+                "sub": f"t+{int(r['t'] - t0)}s · {'ok' if r['valid'] else 'rejected (infeasible)'}",
+                "insight": r["note"],
+            }
+        )
 
     best_code = result.best_code or seed_code
     best_score = round(max(result.best_score, 0.0), 4)
-    diff = "\n".join(difflib.unified_diff(
-        seed_code.splitlines(), best_code.splitlines(),
-        fromfile="seed", tofile="winner", lineterm=""))
+    diff = "\n".join(
+        difflib.unified_diff(
+            seed_code.splitlines(),
+            best_code.splitlines(),
+            fromfile="seed",
+            tofile="winner",
+            lineterm="",
+        )
+    )
 
     run = {
         "meta": {
@@ -223,12 +244,16 @@ def main():
     }
 
     valid = [s for s in steps if s["valid"]]
-    print(f"  candidates evaluated: {len(steps)}  ({len(valid)} feasible, "
-          f"{len(steps) - len(valid)} rejected)"
-          + (f"  [+{seed_reevals} seed re-evaluation]" if seed_reevals else ""))
+    print(
+        f"  candidates evaluated: {len(steps)}  ({len(valid)} feasible, "
+        f"{len(steps) - len(valid)} rejected)"
+        + (f"  [+{seed_reevals} seed re-evaluation]" if seed_reevals else "")
+    )
     for s in sorted(steps, key=lambda s: -s["score"])[:5]:
         print(f"    {METRIC}={s['score']}  candidate #{s['n']}")
-    print(f"\n  seed {seed_score} → best {best_score}  (+{round(best_score - seed_score, 4)})")
+    print(
+        f"\n  seed {seed_score} → best {best_score}  (+{round(best_score - seed_score, 4)})"
+    )
     print("\n  === WINNING EVOLVED PROGRAM ===")
     print(run["result"]["bestBlock"])
 
@@ -236,7 +261,9 @@ def main():
         json.dump(run, fh, indent=2)
     with open(REPORT_PATH, "w") as fh:
         fh.write(report.render_html(run, brand="openevolve", metric=METRIC))
-    print(f"\n  wrote {os.path.basename(RESULTS_PATH)} and {os.path.basename(REPORT_PATH)}")
+    print(
+        f"\n  wrote {os.path.basename(RESULTS_PATH)} and {os.path.basename(REPORT_PATH)}"
+    )
     print("  restart server.py to pick the new heuristic up in the UI")
 
 

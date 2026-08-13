@@ -43,9 +43,14 @@ def solve(instance):
 if __name__ == "__main__":
     # Frozen harness: manual sanity check only (import kept out of the evolve block).
     import cvrp
+
     inst = cvrp.INSTANCES[0]
     routes = solve(inst)
     print("routes:", routes)
     print("feasible:", cvrp.feasible(routes, inst))
-    print("distance:", round(cvrp.total_distance(routes, inst["coords"]), 1),
-          "vs NN ref", round(cvrp.REF[inst["name"]], 1))
+    print(
+        "distance:",
+        round(cvrp.total_distance(routes, inst["coords"]), 1),
+        "vs NN ref",
+        round(cvrp.REF[inst["name"]], 1),
+    )

@@ -7,6 +7,7 @@ openevolve_evaluator.evaluate → MAP-Elites archive → best program.
 
 Run from the tutorial2 directory:  uv run pytest test_openevolve.py
 """
+
 import json
 import os
 import sys
@@ -28,7 +29,7 @@ SEED_PATH = os.path.join(HERE, "initial_program.py")
 
 # What the stub LLM "invents": a capacity-respecting nearest-neighbour construction.
 # Strictly better than the seed's first-fit-by-index, so the score has to go up.
-BETTER_PROGRAM = '''\
+BETTER_PROGRAM = """\
 def solve(instance):
     demands = instance["demands"]
     capacity = instance["capacity"]
@@ -59,7 +60,7 @@ def solve(instance):
         routes.append(route)
     return routes
     # EVOLVE-BLOCK-END
-'''
+"""
 
 
 class _StubLLM(BaseHTTPRequestHandler):
@@ -71,16 +72,31 @@ class _StubLLM(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        body = json.loads(
+            self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"
+        )
         _StubLLM.prompts.append(body)
         content = f"Here is an improved heuristic.\n\n```python\n{BETTER_PROGRAM}```\n"
-        payload = json.dumps({
-            "id": "stub", "object": "chat.completion", "created": 0,
-            "model": body.get("model", "stub"),
-            "choices": [{"index": 0, "finish_reason": "stop",
-                         "message": {"role": "assistant", "content": content}}],
-            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-        }).encode()
+        payload = json.dumps(
+            {
+                "id": "stub",
+                "object": "chat.completion",
+                "created": 0,
+                "model": body.get("model", "stub"),
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": content},
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 1,
+                    "completion_tokens": 1,
+                    "total_tokens": 2,
+                },
+            }
+        ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
@@ -110,7 +126,9 @@ def test_evaluator_matches_the_alphaevolve_tape_measure():
 def test_evaluator_clamps_penalties_and_explains_why(tmp_path):
     """Infeasible => 0.0 (not -100000, which would wreck MAP-Elites binning) + an artifact."""
     bad = tmp_path / "bad.py"
-    bad.write_text("def solve(instance):\n    return [[1]]\n")  # leaves customers unserved
+    bad.write_text(
+        "def solve(instance):\n    return [[1]]\n"
+    )  # leaves customers unserved
     res = openevolve_evaluator.evaluate(str(bad))
     assert res.metrics["score"] == 0.0
     assert res.metrics["valid"] == 0.0
@@ -125,7 +143,9 @@ def test_evaluator_traces_when_asked(tmp_path, monkeypatch):
     openevolve_evaluator.evaluate(SEED_PATH)
     rows = [json.loads(l) for l in trace.read_text().splitlines() if l.strip()]
     assert len(rows) == 2
-    assert all(r["valid"] and r["score"] > 0 and "EVOLVE-BLOCK" in r["code"] for r in rows)
+    assert all(
+        r["valid"] and r["score"] > 0 and "EVOLVE-BLOCK" in r["code"] for r in rows
+    )
 
 
 # ---------------- the config shipped with the tutorial ----------------
@@ -135,11 +155,13 @@ def test_config_is_valid_and_mirrors_the_alphaevolve_setup(monkeypatch):
     monkeypatch.setenv("OPENEVOLVE_API_KEY", "test-key")
     cfg = Config.from_yaml(os.path.join(HERE, "openevolve_config.yaml"))
     # ${VAR} expansion works for api_key only — the runner overrides base/model itself.
-    assert cfg.llm.api_key == "test-key"
-    assert all(m.api_key == "test-key" for m in cfg.llm.models)
+    assert cfg.llm.api_key == "test-key"  # pragma: allowlist secret
+    assert all(
+        m.api_key == "test-key" for m in cfg.llm.models
+    )  # pragma: allowlist secret
     assert len(cfg.llm.models) == 1 and "${" not in cfg.llm.models[0].name
     assert "${" not in cfg.llm.api_base
-    assert cfg.diff_based_evolution is True      # uses the EVOLVE-BLOCK markers
+    assert cfg.diff_based_evolution is True  # uses the EVOLVE-BLOCK markers
     assert cfg.evaluator.enable_artifacts is True
     assert cfg.evaluator.use_llm_feedback is False  # deterministic grading only
     assert cfg.random_seed == 42
@@ -155,8 +177,8 @@ def test_evolution_loop_improves_the_seed(stub_llm, tmp_path, monkeypatch):
 
     cfg = Config()
     cfg.max_iterations = 3
-    cfg.checkpoint_interval = 100        # don't bother writing checkpoints
-    cfg.diff_based_evolution = False     # the stub returns whole programs, not diffs
+    cfg.checkpoint_interval = 100  # don't bother writing checkpoints
+    cfg.diff_based_evolution = False  # the stub returns whole programs, not diffs
     cfg.llm.models = [LLMModelConfig(name="stub", api_base=stub_llm, api_key="x")]
     cfg.database.population_size = 10
     cfg.database.num_islands = 1
@@ -200,8 +222,9 @@ def test_winner_falls_back_to_seed_when_no_run_exists(monkeypatch, tmp_path):
 
 def test_winner_loads_an_evolved_program(monkeypatch, tmp_path):
     monkeypatch.setattr(winner, "HERE", str(tmp_path))
-    (tmp_path / "openevolve_results.json").write_text(json.dumps(
-        {"meta": {"model": "stub"}, "result": {"bestCode": BETTER_PROGRAM}}))
+    (tmp_path / "openevolve_results.json").write_text(
+        json.dumps({"meta": {"model": "stub"}, "result": {"bestCode": BETTER_PROGRAM}})
+    )
     solve, label, meta = winner.load_engine("openevolve")
     assert meta["usedSeed"] is False and meta["model"] == "stub"
     assert "OpenEvolve-evolved" in label

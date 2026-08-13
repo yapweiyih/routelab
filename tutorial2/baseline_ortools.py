@@ -4,6 +4,7 @@ Solves the SAME instances from cvrp.py so the numbers are directly comparable to
 AlphaEvolve-evolved heuristic. Reports distance via cvrp.total_distance (shared float
 math), NOT the scaled integer objective, so the comparison is honest.
 """
+
 import time
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
@@ -40,13 +41,16 @@ def solve_instance(inst, time_limit_s=2, dmatrix=None):
 
     demand_idx = routing.RegisterUnaryTransitCallback(demand_cb)
     routing.AddDimensionWithVehicleCapacity(
-        demand_idx, 0, [inst["capacity"]] * K, True, "Capacity")
+        demand_idx, 0, [inst["capacity"]] * K, True, "Capacity"
+    )
 
     params = pywrapcp.DefaultRoutingSearchParameters()
     params.first_solution_strategy = (
-        routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC)
+        routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    )
     params.local_search_metaheuristic = (
-        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH)
+        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
+    )
     params.time_limit.FromSeconds(time_limit_s)
 
     t0 = time.perf_counter()
@@ -54,8 +58,14 @@ def solve_instance(inst, time_limit_s=2, dmatrix=None):
     runtime = time.perf_counter() - t0
 
     if sol is None:
-        return {"name": inst["name"], "distance": None, "runtime": runtime,
-                "routes": [], "num_vehicles_used": 0, "feasible": False}
+        return {
+            "name": inst["name"],
+            "distance": None,
+            "runtime": runtime,
+            "routes": [],
+            "num_vehicles_used": 0,
+            "feasible": False,
+        }
 
     routes = []
     for v in range(K):
@@ -71,8 +81,14 @@ def solve_instance(inst, time_limit_s=2, dmatrix=None):
 
     distance = cvrp.total_distance(routes, coords)
     ok, _ = cvrp.feasible(routes, inst)
-    return {"name": inst["name"], "distance": distance, "runtime": runtime,
-            "routes": routes, "num_vehicles_used": len(routes), "feasible": ok}
+    return {
+        "name": inst["name"],
+        "distance": distance,
+        "runtime": runtime,
+        "routes": routes,
+        "num_vehicles_used": len(routes),
+        "feasible": ok,
+    }
 
 
 def run_all(time_limit_s=2):
@@ -81,6 +97,8 @@ def run_all(time_limit_s=2):
 
 if __name__ == "__main__":
     for r in run_all():
-        print(f"{r['name']}: dist={r['distance']:.1f}  time={r['runtime']*1000:.0f}ms  "
-              f"vehicles={r['num_vehicles_used']}  feasible={r['feasible']}  "
-              f"(NN ref {cvrp.REF[r['name']]:.1f})")
+        print(
+            f"{r['name']}: dist={r['distance']:.1f}  time={r['runtime']*1000:.0f}ms  "
+            f"vehicles={r['num_vehicles_used']}  feasible={r['feasible']}  "
+            f"(NN ref {cvrp.REF[r['name']]:.1f})"
+        )

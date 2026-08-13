@@ -25,8 +25,12 @@ def score_program(program_path):
     try:
         solve = load_solve(program_path)
     except Exception as e:  # candidate didn't even import -> ignore it
-        return {"scores": {"scores": [{"metric": "closeness", "score": -100000}]},
-                "insights": {"insights": [{"label": "validation", "text": f"import error: {e}"}]}}
+        return {
+            "scores": {"scores": [{"metric": "closeness", "score": -100000}]},
+            "insights": {
+                "insights": [{"label": "validation", "text": f"import error: {e}"}]
+            },
+        }
 
     total = 0.0
     per_test = []
@@ -35,13 +39,25 @@ def score_program(program_path):
             chosen = solve(list(numbers))
             s = sum(chosen)
         except Exception as e:
-            return {"scores": {"scores": [{"metric": "closeness", "score": -100000}]},
-                    "insights": {"insights": [{"label": "validation", "text": f"runtime error: {e}"}]}}
+            return {
+                "scores": {"scores": [{"metric": "closeness", "score": -100000}]},
+                "insights": {
+                    "insights": [{"label": "validation", "text": f"runtime error: {e}"}]
+                },
+            }
 
         if s > TARGET:  # broke the rule -> heavy penalty, whole program rejected
-            return {"scores": {"scores": [{"metric": "closeness", "score": -10000}]},
-                    "insights": {"insights": [{"label": "verification",
-                                               "text": f"sum {s} exceeds {TARGET} on {numbers}"}]}}
+            return {
+                "scores": {"scores": [{"metric": "closeness", "score": -10000}]},
+                "insights": {
+                    "insights": [
+                        {
+                            "label": "verification",
+                            "text": f"sum {s} exceeds {TARGET} on {numbers}",
+                        }
+                    ]
+                },
+            }
         # closer to TARGET == higher; perfect (==TARGET) == 1.0
         c = 1.0 - (TARGET - s) / TARGET
         per_test.append((numbers, s, round(c, 3)))
@@ -50,8 +66,14 @@ def score_program(program_path):
     avg = total / len(TESTS)  # in [0, 1]
     return {
         "scores": {"scores": [{"metric": "closeness", "score": round(avg, 4)}]},
-        "insights": {"insights": [{"label": "verification",
-                                   "text": f"avg closeness={avg:.3f}; per-test={per_test}"}]},
+        "insights": {
+            "insights": [
+                {
+                    "label": "verification",
+                    "text": f"avg closeness={avg:.3f}; per-test={per_test}",
+                }
+            ]
+        },
     }
 
 
