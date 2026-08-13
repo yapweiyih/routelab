@@ -229,13 +229,22 @@ near-solver quality instantly and generalizes.
 - **AlphaEvolve** (`gemini-3.5-flash`, 6 candidates, ~3 min): score `0.3833 → 0.5395`, total
   `2692.0` (−0.45% vs OR-Tools) in 155 ms. It rediscovered **Clarke-Wright Savings**.
 - **OpenEvolve** (`gemini-3.6-flash`, 31 candidates, 149 s, ~$0): score `0.3833 → 0.5391`, total
-  `2693.5` (−0.39%) in 73 ms. It converged on a different shape — a greedy construction polished by
-  a **2-opt + relocate + swap local-search loop** run to a local optimum.
+  `2693.5` (−0.39%) in 73 ms. It **also** rediscovered Clarke-Wright, then kept going: *multi-start*
+  Clarke-Wright sweeping several λ values, an explicit merge pass to respect the `K` vehicle limit,
+  and a **2-opt + relocate + swap** local-search loop run to a local optimum.
 
-Two engines, two independently-invented classical algorithms, essentially the same score. Worth
-noting that OpenEvolve needed 31 candidates to AlphaEvolve's 6 — but each one is a plain local LLM
-call, so the whole run took under three minutes with no cloud setup at all. It also produced one
-infeasible candidate, whose rejection reason went back into the next prompt as an artifact.
+Both engines converged on the same textbook algorithm from a naive first-fit seed, which is the
+real result here — Clarke-Wright is what this problem *wants*, and two independent searches found
+it. The extra 25 candidates bought OpenEvolve refinement (the λ sweep and local search) rather than
+a different idea, and it still ended 0.0004 behind on score. Each candidate is a plain LLM call, so
+the whole run took under three minutes with no cloud setup at all.
+
+One candidate (iteration 22) came back infeasible — `runtime error on vrp-01: name 'dist' is not
+defined` — and scored 0.0 with that reason attached as an artifact. Note that in *this* run the
+artifact never actually reached a prompt: that program was never sampled as a parent, so nothing
+downstream saw it. The artifact channel only pays off when a failing program gets picked up again.
+You can confirm either way by grepping the stored prompts in
+`openevolve_output/checkpoints/checkpoint_30/programs/*.json` for `REJECTED`.
 
 ---
 
