@@ -72,6 +72,14 @@ HDR = {
 MAX_PROGRAMS = 6  # generation budget for the VRP search
 WALL_CLOCK_LIMIT = 600  # seconds
 METRIC = "score"  # the single metric AlphaEvolve maximizes (higher = better routes)
+# The generator model. Override with ALPHAEVOLVE_MODEL in .env (mirrors how
+# run_openevolve.py takes OPENEVOLVE_MODEL) — the name is passed straight through to
+# generationSettings.models, so only models the engine accepts will work.
+MODEL = (
+    os.environ.get("ALPHAEVOLVE_MODEL")
+    or ENV.get("ALPHAEVOLVE_MODEL")
+    or "gemini-3.5-flash"
+)
 
 
 # --------------------------------------------------------------------------
@@ -141,7 +149,7 @@ def main():
             "project": PROJECT,
             "projectNumber": PNUM,
             "engine": ENGINE,
-            "model": "gemini-3.5-flash",
+            "model": MODEL,
             "maxPrograms": MAX_PROGRAMS,
             "problem": "Capacitated Vehicle Routing: evolve solve(instance) to route a "
             "fleet through all customers with minimum total distance, respecting vehicle "
@@ -157,7 +165,7 @@ def main():
     }
     print("#" * 74)
     print("# AlphaEvolve run — Capacitated Vehicle Routing (CVRP) heuristic")
-    print(f"# project={PROJECT} ({PNUM})  engine={ENGINE}  model=gemini-3.5-flash")
+    print(f"# project={PROJECT} ({PNUM})  engine={ENGINE}  model={MODEL}")
     print("#" * 74)
 
     # 1. session — must use a UUID sessionId (numeric auto-ids are rejected)
@@ -206,7 +214,7 @@ def main():
                     "per-route demand <= Q)."
                 ),
                 "includeFullProgramInPrompt": True,
-                "models": [{"name": "gemini-3.5-flash", "weight": 1.0}],
+                "models": [{"name": MODEL, "weight": 1.0}],
             },
             "evolutionSettings": {
                 "parentSamplingConfig": {
