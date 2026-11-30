@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- TODO(security): Configure strict Content-Security-Policy, X-Frame-Options: DENY, and X-Content-Type-Options: nosniff HTTP headers when serving over a web server. -->
+  <title>Beginner's Field Guide — Quant Trading, AlphaEvolve &amp; Customer Prep</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      --bg: #0b0d12;
+      --surface: #14171f;
+      --surface-inner: #0d1016;
+      --surface-subtle: rgba(20, 23, 31, 0.6);
+      --border: #262b38;
+      --border-strong: #374055;
+      --fg: #f3f4f6;
+      --fg-muted: #9ca3af;
+      --fg-faint: #6b7280;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-fg: #ffffff;
+      --primary-glow: rgba(59, 130, 246, 0.25);
+      --amber: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --surface: #f8f9fa;
+      --surface-inner: #ffffff;
+      --surface-subtle: rgba(241, 243, 244, 0.85);
+      --border: #dadce0;
+      --border-strong: #bdc1c6;
+      --fg: #202124;
+      --fg-muted: #5f6368;
+      --fg-faint: #6b7075;
+      --primary: #1967d2;
+      --primary-hover: #174ea6;
+      --primary-fg: #ffffff;
+      --primary-glow: rgba(25, 103, 210, 0.2);
+      --amber: #d97706;
+      --green: #059669;
+      --red: #dc2626;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .progress-track { height: 3px; width: 100%; background: var(--border); }
+    .progress-fill { height: 100%; background: var(--primary); transition: width 240ms ease; }
+
+    .shell {
+      flex: 1 1 auto;
+      max-width: 1420px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .segmented {
+      display: inline-flex;
+      flex-wrap: wrap;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--fg-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+    .tab-btn:hover { color: var(--fg); }
+    .tab-btn.active { background: var(--primary); color: var(--primary-fg); }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--primary); }
+
+    .hidden { display: none !important; }
+
+    .heading-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; }
+    .step-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .step-badge b { color: var(--primary); }
+
+    .panel { display: flex; flex-direction: column; gap: 14px; }
+
+    .callout {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--primary);
+      border-radius: 11px;
+      padding: 15px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .callout.green { border-left-color: var(--green); }
+    .callout.amber { border-left-color: var(--amber); }
+
+    .kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+    .kicker.green { color: var(--green); }
+    .kicker.amber { color: var(--amber); }
+    .kicker.red { color: var(--red); }
+
+    .lead { font-size: 15.5px; line-height: 1.55; color: var(--fg); }
+    .muted { font-size: 13.5px; line-height: 1.5; color: var(--fg-muted); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .card-click { cursor: pointer; }
+    .card-click:hover { border-color: var(--border-strong); }
+    .card-click.active { border-color: var(--primary); box-shadow: 0 4px 16px var(--primary-glow); }
+
+    .card-title { font-size: 15.5px; font-weight: 700; color: var(--fg); }
+
+    /* Interactive switches in Tab 2 */
+    .toggle-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 14px 16px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: all 150ms ease;
+    }
+    .toggle-card.on {
+      border-color: var(--green);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .toggle-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pill-state {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-inner);
+      border: 1px solid var(--border-strong);
+      color: var(--fg-muted);
+    }
+    .toggle-card.on .pill-state {
+      background: var(--green);
+      border-color: var(--green);
+      color: #ffffff;
+    }
+
+    /* Metric gauges */
+    .gauge-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .gauge-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .bar-track {
+      height: 8px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--surface-inner);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 260ms ease, background-color 200ms ease;
+    }
+
+    .val-good { color: var(--green); }
+    .val-warn { color: var(--amber); }
+    .val-bad { color: var(--red); }
+
+    /* Detail box */
+    .detail-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .detail-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 5px;
+      background: var(--surface-inner);
+      border: 1px solid var(--border-strong);
+      color: var(--fg-muted);
+    }
+
+    /* Quiz styles */
+    .quiz-q {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .quiz-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .quiz-opt {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-inner);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .quiz-opt:hover { border-color: var(--primary); }
+    .quiz-opt.correct { border-color: var(--green); background: rgba(16, 185, 129, 0.14); color: var(--green); font-weight: 700; }
+    .quiz-opt.wrong { border-color: var(--red); background: rgba(239, 68, 68, 0.14); color: var(--red); }
+    .quiz-feedback { font-size: 13px; line-height: 1.45; color: var(--fg-muted); }
+
+    /* Footer nav */
+    .bottom-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 900px) {
+      .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track">
+    <div id="progressFill" class="progress-fill" style="width: 20%"></div>
+  </div>
+
+  <main class="shell">
+    <header class="top-bar">
+      <div class="segmented" role="tablist" aria-label="Tutorial chapters">
+        <button type="button" class="tab-btn active" data-tab="0">1. Quant 101</button>
+        <button type="button" class="tab-btn" data-tab="1">2. Interactive Lab</button>
+        <button type="button" class="tab-btn" data-tab="2">3. Why AlphaEvolve</button>
+        <button type="button" class="tab-btn" data-tab="3">4. Inside Our Demo</button>
+        <button type="button" class="tab-btn" data-tab="4">5. Meeting Cheat Sheet</button>
+      </div>
+      <button id="btnTheme" type="button" class="btn">Light</button>
+    </header>
+
+    <div class="heading-row">
+      <h1 id="pageTitle" class="page-title">1. Quant 101 — How This Customer Makes Money</h1>
+      <span class="step-badge">CHAPTER <b id="chapNum">01</b> / 05</span>
+    </div>
+
+    <!-- =========================================================
+         CHAPTER 1: QUANT 101
+         ========================================================= -->
+    <section id="tab-0" class="panel">
+      <div class="callout">
+        <div class="kicker">The 15-Second Analogy</div>
+        <p class="lead">
+          Imagine running a marathon right next to a pace car (the stock market index, like the S&amp;P 500 or CSI 300). An <strong>index-enhanced hedge fund</strong> does not sprint wildly ahead or gamble on one stock — it uses math formulas ("alpha factors") to stay close to the pace car while steadily finishing 1% to 5% ahead every year. On $1.5 billion, even +1% extra return is <strong>$15 million a year</strong>.
+        </p>
+      </div>
+
+      <div class="grid-5" id="glossaryGrid"></div>
+
+      <div class="detail-box">
+        <div class="detail-top">
+          <div id="gTitle" class="card-title"></div>
+          <span id="gBadge" class="badge"></span>
+        </div>
+        <p id="gAnalogy" class="lead" style="font-size: 14.5px;"></p>
+        <p id="gRoom" class="muted"></p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAPTER 2: INTERACTIVE SIGNAL LAB
+         ========================================================= -->
+    <section id="tab-1" class="panel hidden">
+      <div class="callout green">
+        <div class="kicker green">Hands-On Intuition — Toggle the 3 Fixes AlphaEvolve Discovered</div>
+        <p class="lead">
+          Start with all 3 switches <strong>OFF</strong> (that is our naive starter formula, <code>gen0</code>, which loses money). Flip them <strong>ON</strong> one by one to see why quants care about volatility, sectors, and turnover — using the real numbers from our demo.
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div id="sw-0" class="toggle-card">
+          <div class="toggle-header">
+            <span class="card-title">1. Scale by Volatility</span>
+            <span id="sw-state-0" class="pill-state">OFF</span>
+          </div>
+          <p class="muted">Stop wild, jumpy stocks from drowning out calm, steady winners. Like grading runners on consistency, not one lucky sprint.</p>
+        </div>
+
+        <div id="sw-1" class="toggle-card">
+          <div class="toggle-header">
+            <span class="card-title">2. Sector Neutral + Skip 1-Day Noise</span>
+            <span id="sw-state-1" class="pill-state">OFF</span>
+          </div>
+          <p class="muted">Rank tech stocks only against tech stocks and ignore yesterday's random bounce so you stop getting whipsawed.</p>
+        </div>
+
+        <div id="sw-2" class="toggle-card">
+          <div class="toggle-header">
+            <span class="card-title">3. Smooth Over 4 Days (Cut Churn)</span>
+            <span id="sw-state-2" class="pill-state">OFF</span>
+          </div>
+          <p class="muted">Blend multiple days instead of flipping your portfolio every morning. Fewer trades = much lower trading fees.</p>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="gauge-card">
+          <div class="kicker">Net Sharpe (Smooth Profit)</div>
+          <div id="simSharpe" class="gauge-val"></div>
+          <div class="bar-track"><div id="barSharpe" class="bar-fill"></div></div>
+          <p class="muted">Profit per unit of bumpy risk <em>after</em> fees. Above +1.0 is solid; negative means you lost money.</p>
+        </div>
+
+        <div class="gauge-card">
+          <div class="kicker">IC (Ranking Accuracy)</div>
+          <div id="simIc" class="gauge-val"></div>
+          <div class="bar-track"><div id="barIc" class="bar-fill"></div></div>
+          <p class="muted">Correlation between today's ranking and tomorrow's winners. Even +0.02 to +0.04 consistently is valuable.</p>
+        </div>
+
+        <div class="gauge-card">
+          <div class="kicker">Persistence (Shelf Life)</div>
+          <div id="simPersist" class="gauge-val"></div>
+          <div class="bar-track"><div id="barPersist" class="bar-fill"></div></div>
+          <p class="muted">Does the formula still work in the second half of the year? Higher means slower decay.</p>
+        </div>
+
+        <div class="gauge-card">
+          <div class="kicker">Daily Turnover (Fee Drag)</div>
+          <div id="simTo" class="gauge-val"></div>
+          <div class="bar-track"><div id="barTo" class="bar-fill"></div></div>
+          <p class="muted">Fraction of the portfolio traded each day. Lower is better — trading 82% daily burns profits in fees.</p>
+        </div>
+      </div>
+
+      <div class="detail-box">
+        <div class="detail-top">
+          <div id="simVerdictTitle" class="card-title"></div>
+          <span id="simVerdictBadge" class="badge"></span>
+        </div>
+        <p id="simVerdictBody" class="muted"></p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAPTER 3: ML vs AGENTS vs ALPHAEVOLVE
+         ========================================================= -->
+    <section id="tab-2" class="panel hidden">
+      <div class="callout">
+        <div class="kicker">Why This Customer Wants to Move Beyond Traditional ML &amp; Chatbots</div>
+        <p class="lead">
+          They already use AWS Bedrock and Claude Code / Codex. Your job is not to argue "our chatbot writes nicer Python." Your job is to show two things Bedrock does not have: <strong>AlphaEvolve's automated evolution loop</strong> and <strong>Antigravity's smart-routing harness</strong>.
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div id="cmp-0" class="card card-click active">
+          <div class="kicker amber">Generation 1 · Past</div>
+          <div class="card-title">Traditional ML Pipelines</div>
+          <p class="muted">Humans hand-code candidate signals, train a static model on history, and hope it holds up. Slow to iterate when competitors erode signals.</p>
+        </div>
+        <div id="cmp-1" class="card card-click">
+          <div class="kicker">Generation 2 · What They Use Today</div>
+          <div class="card-title">Coding Agents (Claude Code / Codex)</div>
+          <p class="muted">A researcher chats with a flagship model (like Opus/Sonnet on AWS Bedrock) to write code faster — but a human still drives every experiment and pays flagship cost for routine work.</p>
+        </div>
+        <div id="cmp-2" class="card card-click">
+          <div class="kicker green">Generation 3 · Google's Differentiation</div>
+          <div class="card-title">AlphaEvolve + Antigravity Harness</div>
+          <p class="muted">AlphaEvolve automatically breeds, backtests, and keeps only winning factor math overnight. Antigravity routes easy plumbing to cheap Flash models and keeps prompting IP local.</p>
+        </div>
+      </div>
+
+      <div class="detail-box">
+        <div class="detail-top">
+          <div id="cmpTitle" class="card-title"></div>
+          <span id="cmpBadge" class="badge"></span>
+        </div>
+        <p id="cmpBody" class="muted"></p>
+      </div>
+
+      <div class="callout green">
+        <div class="kicker green">The #1 Security Question Every Hedge Fund Will Ask</div>
+        <p class="lead" style="font-size: 14.5px;">
+          "Do we have to upload our secret market data or risk models to Google?" — <strong>No.</strong> Because <code>evaluator.py</code> runs strictly on their side, their price data, holdings, and risk tables never leave their environment. Only the short Python formula inside <code># EVOLVE-BLOCK</code> and a single score number cross the boundary.
+        </p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAPTER 4: INSIDE OUR DEMO
+         ========================================================= -->
+    <section id="tab-3" class="panel hidden">
+      <div class="callout">
+        <div class="kicker">How to Walk the Customer Through quant_factor_lab/</div>
+        <p class="lead">
+          You only need to explain four short files. Think of it like a cooking contest: a pantry of ingredients, a starter recipe, a blindfolded taste-tester, and the tournament runner.
+        </p>
+      </div>
+
+      <div class="grid-4" id="fileGrid"></div>
+
+      <div class="detail-box">
+        <div class="detail-top">
+          <div id="fTitle" class="card-title"></div>
+          <span id="fBadge" class="badge"></span>
+        </div>
+        <p id="fBody" class="lead" style="font-size: 14.5px;"></p>
+        <p id="fTalk" class="muted"></p>
+      </div>
+
+      <div class="callout amber">
+        <div class="kicker amber">Instant Credibility Tip — Mention "No-Lookahead Testing"</div>
+        <p class="lead" style="font-size: 14.5px;">
+          The biggest rookie mistake in backtesting is accidentally peeking at tomorrow's stock price ("lookahead bias") — like grading a weather forecast after reading tomorrow's newspaper. Point out <code>test_no_lookahead_isolation</code> in our test suite: it deliberately changes future prices by 5x and proves the factor's decision today does not change by a single decimal. Quants love that.
+        </p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAPTER 5: MEETING CHEAT SHEET + 60s QUIZ
+         ========================================================= -->
+    <section id="tab-4" class="panel hidden">
+      <div class="grid-2">
+        <div class="card">
+          <div class="kicker green">5 Smart Questions to Ask the Customer (Click to See Why)</div>
+          <div id="qList" style="display:flex;flex-direction:column;gap:7px;margin-top:4px;"></div>
+          <div id="qExplain" class="detail-box" style="margin-top:6px;background:var(--surface-inner);"></div>
+        </div>
+
+        <div class="card">
+          <div class="kicker red">3 Mistakes to Avoid in the Room</div>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">
+            <div class="detail-box" style="background:var(--surface-inner);">
+              <div class="card-title" style="font-size:14px;">Never present synthetic Sharpe (+1.43) as live trading proof</div>
+              <p class="muted">Say clearly: "This is synthetic toy data to show the loop works. Real proof is plugging your own backtest judge in during our onsite."</p>
+            </div>
+            <div class="detail-box" style="background:var(--surface-inner);">
+              <div class="card-title" style="font-size:14px;">Never ask for live feeds or proprietary alpha formulas</div>
+              <p class="muted">Always ask for public/anonymized OHLCV data and a simple textbook starter factor so legal/compliance approves fast.</p>
+            </div>
+            <div class="detail-box" style="background:var(--surface-inner);">
+              <div class="card-title" style="font-size:14px;">Never confuse HFT execution with factor research</div>
+              <p class="muted">LLMs do not place microsecond trades. AlphaEvolve runs offline during research to discover plain code that later runs fast in production.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="kicker">60-Second Pre-Meeting Self-Check</div>
+        <div id="quizBox" class="grid-3" style="margin-top:6px;"></div>
+      </div>
+    </section>
+
+    <nav class="bottom-nav">
+      <button id="btnPrevChap" type="button" class="btn">&larr; Previous Chapter</button>
+      <span id="navHint" class="muted">Use tabs above or &larr;/&rarr; keys</span>
+      <button id="btnNextChap" type="button" class="btn">Next Chapter &rarr;</button>
+    </nav>
+  </main>
+
+  <script>
+    (function () {
+      const TITLES = [
+        '1. Quant 101 — How This Customer Makes Money',
+        '2. Interactive Lab — Feel Why Factors Win or Lose',
+        '3. Why AlphaEvolve & Antigravity Beat Generic Coding Tools',
+        '4. Inside Our Demo (quant_factor_lab/) — What to Show',
+        '5. Customer Meeting Cheat Sheet & 60-Second Quiz'
+      ];
+
+      const GLOSSARY = [
+        {
+          short: 'AUM ($1.5B)',
+          badge: 'Scale',
+          title: 'AUM — Assets Under Management ($1.5 Billion)',
+          analogy: 'This is the total pile of client money the fund invests. Because the pile is huge, small percentage gains create massive dollar profits — and trading fees hurt more.',
+          room: 'Why it matters in the room: At $1.5B, a factor with huge daily turnover cannot be traded cheaply. That is why our evaluator explicitly penalizes turnover.'
+        },
+        {
+          short: 'Index-Enhanced',
+          badge: 'Fund Style',
+          title: 'Index-Enhanced Hedge Fund',
+          analogy: 'Think of holding a basket very close to a benchmark index (like S&P 500 or CSI 300), then nudging weights slightly up on stocks you like and slightly down on stocks you dislike.',
+          room: 'Why it matters in the room: They avoid big sector or market gambles. That is why gen2 neutralizing each sector is a realistic quant move.'
+        },
+        {
+          short: 'Alpha Factor',
+          badge: 'The Product',
+          title: 'Alpha Factor (Market Signal)',
+          analogy: 'A repeatable math recipe — written in code — that looks at past prices or volume and scores every stock from best to worst for tomorrow.',
+          room: 'Why it matters in the room: Factor discovery is their R&D engine. Faster, better code generation directly feeds their bottom line.'
+        },
+        {
+          short: 'Factor Decay',
+          badge: 'Core Pain',
+          title: 'Factor Persistence / Longevity (Decay)',
+          analogy: 'Like a shortcut through city traffic: once Waze sends everyone down that street, the shortcut gets jammed and stops saving time.',
+          room: 'Why it matters in the room: Competitors and risk models erode good signals quickly. Our evaluator splits out-of-sample time in half to reward signals that last.'
+        },
+        {
+          short: 'Harness & Routing',
+          badge: 'AI Tooling',
+          title: 'Agent Harness & Smart Routing',
+          analogy: 'If the AI model is a car engine, the harness is the steering wheel, pedals, and dashboard (like Antigravity or Cursor). Smart routing switches gears automatically so you do not use a race engine to park.',
+          room: 'Why it matters in the room: They guard their custom prompts as IP and worry about paying flagship token prices for simple tasks.'
+        }
+      ];
+
+      const COMPARE_DETAILS = [
+        {
+          badge: 'Old Bottleneck',
+          title: 'Why Traditional ML Pipelines Hit a Wall',
+          body: 'Static ML models only combine features humans already thought of. When market regimes shift or competitors copy those features, researchers have to manually invent and code new formulas all over again.'
+        },
+        {
+          badge: 'Current Competitor Stack',
+          title: 'Where Claude Code / Codex + AWS Bedrock Stops Short',
+          body: 'Great for single-developer coding speed, but each idea still depends on a human prompting, checking backtest results, and steering the next attempt. Also, sending every debugging loop to Opus/Sonnet burns budget fast.'
+        },
+        {
+          badge: 'Google Wedge',
+          title: 'Why AlphaEvolve + Antigravity Opens a Greenfield Door',
+          body: 'AlphaEvolve turns factor discovery into a continuous evolutionary search backed by their own deterministic backtester. Antigravity gives them a programmable harness with local rules/skills and model routing across Gemini tiers.'
+        }
+      ];
+
+      const FILES = [
+        {
+          name: 'market_data.py',
+          role: 'The Pantry',
+          badge: 'Synthetic Data',
+          body: 'Creates 30 fake stocks across 5 sectors over 320 trading days with realistic traps (jumpy volatility, sector swings, and 1-day bounces) plus a hidden long-term signal.',
+          talk: 'What to say: "We built deterministic synthetic data so zero confidential data is needed today — during the onsite, you plug in your own anonymized CSV here."'
+        },
+        {
+          name: 'initial_program.py',
+          role: 'Starter Recipe',
+          badge: '# EVOLVE-BLOCK',
+          body: 'A deliberately weak 4-line momentum rule wrapped inside # EVOLVE-BLOCK-START / END. Only lines inside that box can change; the rest of the interface stays frozen.',
+          talk: 'What to say: "You control the blast radius — AlphaEvolve can only rewrite the math inside this fenced block."'
+        },
+        {
+          name: 'evaluator.py',
+          role: 'Honest Judge',
+          badge: 'Stays Local',
+          body: 'Tests every candidate strictly day by day (no peeking ahead), deducts 10 bps fees on turnover, and scores OOS Sharpe, IC, and persistence across two separate time windows.',
+          talk: 'What to say: "This is the heart of the system. The AI never grades itself, and your data never leaves your environment."'
+        },
+        {
+          name: 'evolve_demo.py',
+          role: 'Tournament Loop',
+          badge: 'gen0 → gen3',
+          body: 'Simulates the AlphaEvolve hill-climbing loop offline in under a second so you can show the exact progression from -12.54 Sharpe (gen0) to +1.43 Sharpe (gen3) without needing live cloud credentials.',
+          talk: 'What to say: "Offline this runs in 1 second to validate the judge; onsite we point the exact same evaluator at Gemini Enterprise AlphaEvolve."'
+        }
+      ];
+
+      const QUESTIONS = [
+        {
+          q: '1. "What are the 2 or 3 numbers that make a factor worth researching further?"',
+          why: 'Gets them to define their evaluator live (usually OOS Sharpe/IC, turnover limit, and correlation to existing factors). Once they name those numbers, you have the exact spec for evaluator.py.'
+        },
+        {
+          q: '2. "How fast do new signals typically decay today, and how do you test longevity?"',
+          why: 'Connects directly to their factor persistence pain point and shows why multi-split OOS scoring in our demo was built specifically for them.'
+        },
+        {
+          q: '3. "What parts of your research workflow feel like expensive busywork for Opus or Sonnet?"',
+          why: 'Opens the door for Antigravity Smart Routing — showing how Gemini Flash can handle data cleaning, boilerplate, and unit tests cheaply while reserving flagship models for math hypotheses.'
+        },
+        {
+          q: '4. "What is your hard security boundary for testing an AI tool on historical data?"',
+          why: 'Surfaces compliance blockers early (VPC isolation, zero data retention, local-only evaluator) so we prove the architecture satisfies their risk team during the onsite.'
+        },
+        {
+          q: '5. "Can your team bring one textbook factor and anonymized CSV so we run a live bake-off?"',
+          why: 'Turns a passive presentation into a hands-on working session that creates real momentum toward a Google Cloud + G Seats pilot.'
+        }
+      ];
+
+      const QUIZ = [
+        {
+          prompt: '1. Why did gen0 lose money (-12.54 Sharpe) in our demo?',
+          opts: [
+            { text: 'It used too much cloud compute', ok: false },
+            { text: 'High daily turnover (82%) + noisy 1-day reversals ate all profits', ok: true },
+            { text: 'It only ran on 5 sectors', ok: false }
+          ],
+          explain: 'Correct! Raw 5-day momentum chased noisy stocks and flipped 82% of the portfolio daily, getting crushed by reversal noise and transaction fees.'
+        },
+        {
+          prompt: '2. What actually crosses the network to AlphaEvolve in Google Cloud?',
+          opts: [
+            { text: 'All proprietary price series and portfolio holdings', ok: false },
+            { text: 'Only the short candidate code block and numeric scores', ok: true },
+            { text: 'The fund risk model and live trading orders', ok: false }
+          ],
+          explain: 'Correct! The backtest judge (evaluator.py) runs inside the fund boundary. Only the # EVOLVE-BLOCK code and float scores move across.'
+        },
+        {
+          prompt: '3. What is "lookahead bias" in backtesting?',
+          opts: [
+            { text: 'Accidentally using future prices to make today\'s trading decision', ok: true },
+            { text: 'Holding a stock for more than 20 days', ok: false },
+            { text: 'Using a faster AI model for simple code edits', ok: false }
+          ],
+          explain: 'Correct! Peeking at future bars creates fake, impossible profits in testing. Our evaluator slices history strictly up to day t and tests for it.'
+        }
+      ];
+
+      // Simulator states matching real evolve_demo.py progression + intermediate combinations
+      const SIM_STATES = {
+        '000': { gen: 'gen0 (Baseline)', sharpe: -12.54, ic: -0.133, persist: 0.00, to: 0.819, badge: 'Losing Money', verdict: 'Naive raw 5-day momentum gets whipsawed by 1-day bounces and burns fees with 81.9% daily churn.' },
+        '100': { gen: 'gen1 (Vol-Scaled)', sharpe: -5.85, ic: -0.053, persist: 0.00, to: 0.404, badge: 'Half the Churn', verdict: 'Scaling by volatility cuts daily turnover in half (0.819 -> 0.404), but sector swings and 1-day reversals still drag IC negative.' },
+        '010': { gen: 'Sector-Neutral Only', sharpe: 0.12, ic: 0.011, persist: 0.28, to: 0.620, badge: 'Barely Breakeven', verdict: 'Removing sector bias and 1-day noise turns IC slightly positive, but unscaled jumpy stocks and high turnover keep Sharpe near zero.' },
+        '001': { gen: 'Smoothed Only', sharpe: -3.20, ic: -0.024, persist: 0.00, to: 0.240, badge: 'Low Churn, Wrong Signal', verdict: 'Smoothing reduces trading fees dramatically, but smoothing a noisy un-neutralized signal still loses money.' },
+        '110': { gen: 'gen2 (Vol + Sector-Neutral)', sharpe: 0.78, ic: 0.024, persist: 0.427, to: 0.430, badge: 'Profitable Signal', verdict: 'Now we have real alpha! Combining volatility scaling with sector neutrality and skipping 1-day noise flips Net Sharpe to +0.78.' },
+        '101': { gen: 'Vol + Smoothed', sharpe: -1.10, ic: -0.009, persist: 0.00, to: 0.195, badge: 'Still Needs Sector Neutrality', verdict: 'Churn is very low (19.5%), but without sector neutrality and skipping day-t noise, the signal cannot consistently beat the index.' },
+        '011': { gen: 'Sector-Neutral + Smoothed', sharpe: 0.92, ic: 0.019, persist: 0.460, to: 0.220, badge: 'Solid, Unscaled Risk', verdict: 'Good progress! Sector neutrality plus smoothing delivers positive Sharpe (+0.92), though high-volatility stocks still dominate positions.' },
+        '111': { gen: 'gen3 (Winning Evolved Factor)', sharpe: 1.43, ic: 0.023, persist: 0.543, to: 0.189, badge: 'Winner (+1.43 Sharpe)', verdict: 'All three fixes together: volatility-scaled, sector-neutral, and 4-day smoothed. Daily churn drops to 18.9%, persistence climbs to 0.543, and OOS Net Sharpe reaches +1.43.' }
+      };
+
+      const tabs = [0, 1, 2, 3, 4].map(function (i) { return document.getElementById('tab-' + i); });
+      const tabBtns = Array.from(document.querySelectorAll('[data-tab]'));
+      const progressFill = document.getElementById('progressFill');
+      const pageTitle = document.getElementById('pageTitle');
+      const chapNum = document.getElementById('chapNum');
+      const btnTheme = document.getElementById('btnTheme');
+      const btnPrevChap = document.getElementById('btnPrevChap');
+      const btnNextChap = document.getElementById('btnNextChap');
+
+      let activeTab = 0;
+      const switches = [false, false, false];
+
+      function showTab(idx) {
+        activeTab = Math.max(0, Math.min(tabs.length - 1, idx));
+        tabs.forEach(function (el, i) { el.classList.toggle('hidden', i !== activeTab); });
+        tabBtns.forEach(function (b, i) { b.classList.toggle('active', i === activeTab); });
+        pageTitle.textContent = TITLES[activeTab];
+        chapNum.textContent = String(activeTab + 1).padStart(2, '0');
+        progressFill.style.width = ((activeTab + 1) / tabs.length * 100) + '%';
+        btnPrevChap.disabled = activeTab === 0;
+        btnNextChap.disabled = activeTab === tabs.length - 1;
+        btnPrevChap.style.opacity = activeTab === 0 ? '0.45' : '1';
+        btnNextChap.style.opacity = activeTab === tabs.length - 1 ? '0.45' : '1';
+      }
+
+      // Chapter 1: Glossary
+      const glossaryGrid = document.getElementById('glossaryGrid');
+      function selectGlossary(idx) {
+        const g = GLOSSARY[idx];
+        document.getElementById('gTitle').textContent = g.title;
+        document.getElementById('gBadge').textContent = g.badge;
+        document.getElementById('gAnalogy').textContent = g.analogy;
+        document.getElementById('gRoom').textContent = g.room;
+        Array.from(glossaryGrid.children).forEach(function (c, i) { c.classList.toggle('active', i === idx); });
+      }
+      GLOSSARY.forEach(function (g, i) {
+        const card = document.createElement('div');
+        card.className = 'card card-click';
+        const k = document.createElement('div');
+        k.className = 'kicker';
+        k.textContent = g.badge;
+        const t = document.createElement('div');
+        t.className = 'card-title';
+        t.textContent = g.short;
+        card.appendChild(k);
+        card.appendChild(t);
+        card.addEventListener('click', function () { selectGlossary(i); });
+        glossaryGrid.appendChild(card);
+      });
+
+      // Chapter 2: Interactive Signal Lab
+      function renderSim() {
+        const key = (switches[0] ? '1' : '0') + (switches[1] ? '1' : '0') + (switches[2] ? '1' : '0');
+        const s = SIM_STATES[key];
+
+        for (let i = 0; i < 3; i++) {
+          document.getElementById('sw-' + i).classList.toggle('on', switches[i]);
+          document.getElementById('sw-state-' + i).textContent = switches[i] ? 'ON' : 'OFF';
+        }
+
+        const elSharpe = document.getElementById('simSharpe');
+        elSharpe.textContent = (s.sharpe >= 0 ? '+' : '') + s.sharpe.toFixed(2);
+        elSharpe.className = 'gauge-val ' + (s.sharpe >= 1 ? 'val-good' : s.sharpe > 0 ? 'val-warn' : 'val-bad');
+        const sharpePct = Math.max(4, Math.min(100, ((s.sharpe + 13) / 15) * 100));
+        const bSharpe = document.getElementById('barSharpe');
+        bSharpe.style.width = sharpePct + '%';
+        bSharpe.style.background = s.sharpe >= 1 ? 'var(--green)' : s.sharpe > 0 ? 'var(--amber)' : 'var(--red)';
+
+        const elIc = document.getElementById('simIc');
+        elIc.textContent = (s.ic >= 0 ? '+' : '') + s.ic.toFixed(3);
+        elIc.className = 'gauge-val ' + (s.ic >= 0.02 ? 'val-good' : s.ic > 0 ? 'val-warn' : 'val-bad');
+        const icPct = Math.max(4, Math.min(100, ((s.ic + 0.14) / 0.18) * 100));
+        const bIc = document.getElementById('barIc');
+        bIc.style.width = icPct + '%';
+        bIc.style.background = s.ic >= 0.02 ? 'var(--green)' : s.ic > 0 ? 'var(--amber)' : 'var(--red)';
+
+        const elPers = document.getElementById('simPersist');
+        elPers.textContent = s.persist.toFixed(3);
+        elPers.className = 'gauge-val ' + (s.persist >= 0.5 ? 'val-good' : s.persist > 0 ? 'val-warn' : 'val-bad');
+        const bPers = document.getElementById('barPersist');
+        bPers.style.width = Math.max(4, s.persist * 100) + '%';
+        bPers.style.background = s.persist >= 0.5 ? 'var(--green)' : s.persist > 0 ? 'var(--amber)' : 'var(--red)';
+
+        const elTo = document.getElementById('simTo');
+        elTo.textContent = (s.to * 100).toFixed(1) + '%';
+        elTo.className = 'gauge-val ' + (s.to <= 0.25 ? 'val-good' : s.to <= 0.45 ? 'val-warn' : 'val-bad');
+        const bTo = document.getElementById('barTo');
+        bTo.style.width = Math.min(100, s.to * 100) + '%';
+        bTo.style.background = s.to <= 0.25 ? 'var(--green)' : s.to <= 0.45 ? 'var(--amber)' : 'var(--red)';
+
+        document.getElementById('simVerdictTitle').textContent = s.gen;
+        document.getElementById('simVerdictBadge').textContent = s.badge;
+        document.getElementById('simVerdictBody').textContent = s.verdict;
+      }
+
+      for (let i = 0; i < 3; i++) {
+        document.getElementById('sw-' + i).addEventListener('click', function () {
+          switches[i] = !switches[i];
+          renderSim();
+        });
+      }
+
+      // Chapter 3: Compare cards
+      function selectCompare(idx) {
+        const d = COMPARE_DETAILS[idx];
+        document.getElementById('cmpTitle').textContent = d.title;
+        document.getElementById('cmpBadge').textContent = d.badge;
+        document.getElementById('cmpBody').textContent = d.body;
+        for (let i = 0; i < 3; i++) {
+          document.getElementById('cmp-' + i).classList.toggle('active', i === idx);
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        document.getElementById('cmp-' + i).addEventListener('click', function () { selectCompare(i); });
+      }
+
+      // Chapter 4: Files walkthrough
+      const fileGrid = document.getElementById('fileGrid');
+      function selectFile(idx) {
+        const f = FILES[idx];
+        document.getElementById('fTitle').textContent = f.name + ' — ' + f.role;
+        document.getElementById('fBadge').textContent = f.badge;
+        document.getElementById('fBody').textContent = f.body;
+        document.getElementById('fTalk').textContent = f.talk;
+        Array.from(fileGrid.children).forEach(function (c, i) { c.classList.toggle('active', i === idx); });
+      }
+      FILES.forEach(function (f, i) {
+        const card = document.createElement('div');
+        card.className = 'card card-click';
+        const k = document.createElement('div');
+        k.className = 'kicker';
+        k.textContent = f.role;
+        const t = document.createElement('div');
+        t.className = 'card-title';
+        t.textContent = f.name;
+        card.appendChild(k);
+        card.appendChild(t);
+        card.addEventListener('click', function () { selectFile(i); });
+        fileGrid.appendChild(card);
+      });
+
+      // Chapter 5: Questions & Quiz
+      const qList = document.getElementById('qList');
+      const qExplain = document.getElementById('qExplain');
+      function selectQuestion(idx) {
+        qExplain.replaceChildren();
+        const k = document.createElement('div');
+        k.className = 'kicker green';
+        k.textContent = 'Why this question works';
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.textContent = QUESTIONS[idx].why;
+        qExplain.appendChild(k);
+        qExplain.appendChild(p);
+        Array.from(qList.children).forEach(function (el, i) { el.classList.toggle('active', i === idx); });
+      }
+      QUESTIONS.forEach(function (item, i) {
+        const row = document.createElement('div');
+        row.className = 'card card-click';
+        row.style.padding = '9px 12px';
+        const p = document.createElement('div');
+        p.style.fontSize = '13.5px';
+        p.style.fontWeight = '600';
+        p.textContent = item.q;
+        row.appendChild(p);
+        row.addEventListener('click', function () { selectQuestion(i); });
+        qList.appendChild(row);
+      });
+
+      const quizBox = document.getElementById('quizBox');
+      QUIZ.forEach(function (q) {
+        const box = document.createElement('div');
+        box.className = 'quiz-q';
+        const title = document.createElement('div');
+        title.className = 'card-title';
+        title.style.fontSize = '14px';
+        title.textContent = q.prompt;
+        const optsWrap = document.createElement('div');
+        optsWrap.className = 'quiz-opts';
+        const fb = document.createElement('div');
+        fb.className = 'quiz-feedback';
+
+        q.opts.forEach(function (opt) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'quiz-opt';
+          b.textContent = opt.text;
+          b.addEventListener('click', function () {
+            Array.from(optsWrap.children).forEach(function (sib) {
+              sib.classList.remove('correct', 'wrong');
+            });
+            b.classList.add(opt.ok ? 'correct' : 'wrong');
+            fb.textContent = opt.ok ? q.explain : 'Not quite — try another answer.';
+          });
+          optsWrap.appendChild(b);
+        });
+
+        box.appendChild(title);
+        box.appendChild(optsWrap);
+        box.appendChild(fb);
+        quizBox.appendChild(box);
+      });
+
+      // Navigation wiring
+      tabBtns.forEach(function (b) {
+        b.addEventListener('click', function () { showTab(parseInt(b.getAttribute('data-tab'), 10)); });
+      });
+      btnPrevChap.addEventListener('click', function () { showTab(activeTab - 1); });
+      btnNextChap.addEventListener('click', function () { showTab(activeTab + 1); });
+
+      btnTheme.addEventListener('click', function () {
+        const root = document.documentElement;
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        btnTheme.textContent = next === 'dark' ? 'Light' : 'Dark';
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          showTab(activeTab + 1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          showTab(activeTab - 1);
+        }
+      });
+
+      selectGlossary(0);
+      renderSim();
+      selectCompare(2);
+      selectFile(2);
+      selectQuestion(0);
+      showTab(0);
+    })();
+  </script>
+</body>
+</html>

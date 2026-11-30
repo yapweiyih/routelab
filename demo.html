@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- TODO(security): Configure strict Content-Security-Policy, X-Frame-Options: DENY, and X-Content-Type-Options: nosniff HTTP headers when serving over a web server. -->
+  <title>Antigravity &amp; AlphaEvolve — Interactive Slides</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      --bg: #0b0d12;
+      --surface: #14171f;
+      --surface-inner: #0d1016;
+      --surface-subtle: rgba(20, 23, 31, 0.55);
+      --border: #262b38;
+      --border-strong: #374055;
+      --fg: #f3f4f6;
+      --fg-muted: #9ca3af;
+      --fg-faint: #6b7280;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-fg: #ffffff;
+      --primary-glow: rgba(59, 130, 246, 0.25);
+      --amber: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --surface: #f8f9fa;
+      --surface-inner: #ffffff;
+      --surface-subtle: rgba(241, 243, 244, 0.8);
+      --border: #dadce0;
+      --border-strong: #bdc1c6;
+      --fg: #202124;
+      --fg-muted: #5f6368;
+      --fg-faint: #6b7075;
+      --primary: #1967d2;
+      --primary-hover: #174ea6;
+      --primary-fg: #ffffff;
+      --primary-glow: rgba(25, 103, 210, 0.2);
+      --amber: #d97706;
+      --green: #059669;
+      --red: #dc2626;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .progress-track {
+      height: 3px;
+      width: 100%;
+      background: var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      box-shadow: 0 0 12px var(--primary-glow);
+      transition: width 240ms ease;
+    }
+
+    .deck-shell {
+      flex: 1 1 auto;
+      max-width: 1560px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header & Top Controls */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .left-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--fg-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--fg);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .right-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hint-label {
+      font-size: 13px;
+      color: var(--fg-muted);
+      margin-right: 4px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+
+    .btn:hover {
+      border-color: var(--primary);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+      min-width: 88px;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Slide Title Banner */
+    .slide-heading-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .slide-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--fg);
+    }
+
+    .slide-counter {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--fg-muted);
+      letter-spacing: 0.1em;
+    }
+
+    .slide-counter b {
+      color: var(--primary);
+    }
+
+    /* Slides */
+    .slide-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1 1 auto;
+    }
+
+    /* Pills */
+    .pill-grid-6 {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .pill-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .pill-btn {
+      appearance: none;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 150ms ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pill-btn:hover {
+      color: var(--fg);
+      border-color: var(--border-strong);
+    }
+
+    .pill-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+      box-shadow: 0 4px 14px var(--primary-glow);
+    }
+
+    /* SVG Stage */
+    .svg-stage {
+      width: 100%;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .diagram-svg {
+      width: 100%;
+      height: auto;
+      max-height: 62vh;
+      display: block;
+    }
+
+    .svg-clickable {
+      cursor: pointer;
+      transition: opacity 180ms ease;
+    }
+
+    @keyframes dashMove {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+
+    .edge-animated {
+      stroke-dasharray: 8 7;
+      animation: dashMove 0.85s linear infinite;
+    }
+
+    /* Detail Card */
+    .detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .detail-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .detail-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+
+    .detail-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 5px;
+      background: var(--surface-inner);
+      border: 1px solid var(--border-strong);
+      color: var(--fg-muted);
+    }
+
+    .detail-body {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--fg-muted);
+    }
+
+    /* AlphaEvolve Fit Strip (Slide 3) */
+    .fit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .fit-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--fg-muted);
+    }
+
+    .fit-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .fit-good { color: var(--green); }
+    .fit-bad { color: var(--red); }
+
+    @media (max-width: 760px) {
+      .pill-grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .pill-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .fit-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .edge-animated { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track">
+    <div id="progressFill" class="progress-fill" style="width: 33.33%"></div>
+  </div>
+
+  <main class="deck-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="left-nav">
+        <div class="segmented" role="tablist" aria-label="Presentation slides">
+          <button type="button" class="tab-btn active" data-slide="0">1. Architecture &amp; SDK</button>
+          <button type="button" class="tab-btn" data-slide="1">2. Query Lifecycle</button>
+          <button type="button" class="tab-btn" data-slide="2">3. What Is AlphaEvolve?</button>
+        </div>
+      </div>
+
+      <div class="right-controls">
+        <span id="archHint" class="hint-label">Click any layer to inspect</span>
+
+        <div id="stepControls" class="ctrl-group hidden">
+          <button id="btnPrev" type="button" class="btn">Prev</button>
+          <button id="btnPlay" type="button" class="btn btn-primary">Auto-play</button>
+          <button id="btnNext" type="button" class="btn">Next</button>
+        </div>
+
+        <button id="btnTheme" type="button" class="btn" title="Switch Dark / Light mode">Light</button>
+      </div>
+    </header>
+
+    <div class="slide-heading-row">
+      <h1 id="slideTitle" class="slide-title">Antigravity Architecture &amp; SDK</h1>
+      <span class="slide-counter">SLIDE <b id="slideNum">01</b> / 03 &middot; &larr;/&rarr; navigate</span>
+    </div>
+
+    <!-- =========================================================
+         SLIDE 1: ARCHITECTURE & SDK
+         ========================================================= -->
+    <section id="slide-0" class="slide-panel" aria-label="Slide 1: Architecture and SDK">
+      <div class="svg-stage">
+        <svg viewBox="0 0 1120 410" class="diagram-svg" role="img" aria-label="Antigravity layered architecture">
+          <!-- Layer 0: Client Surfaces -->
+          <g id="arch-layer-0" class="svg-clickable">
+            <rect class="layer-frame" x="12" y="10" width="1096" height="104" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="32" y="36" fill="var(--fg-muted)" font-size="13" font-weight="700" letter-spacing="0.06em">CLIENT SURFACES (SIBLING FRONTENDS)</text>
+
+            <rect x="32" y="50" width="246" height="48" rx="8" fill="var(--surface-inner)" stroke="var(--primary)" stroke-width="2" />
+            <text x="155" y="80" text-anchor="middle" fill="var(--fg)" font-size="16" font-weight="700">Antigravity App (Electron)</text>
+
+            <rect x="296" y="50" width="224" height="48" rx="8" fill="var(--surface-inner)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="408" y="80" text-anchor="middle" fill="var(--fg)" font-size="16" font-weight="500">Antigravity IDE</text>
+
+            <rect x="538" y="50" width="202" height="48" rx="8" fill="var(--surface-inner)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="639" y="80" text-anchor="middle" fill="var(--fg)" font-size="16" font-weight="500">CLI (agy)</text>
+
+            <rect x="758" y="50" width="330" height="48" rx="8" fill="var(--surface-inner)" stroke="var(--amber)" stroke-width="2" />
+            <text x="923" y="80" text-anchor="middle" fill="var(--fg)" font-size="16" font-weight="700">Python SDK (google-antigravity)</text>
+          </g>
+
+          <!-- Connectors -->
+          <line x1="155" y1="114" x2="155" y2="152" stroke="var(--primary)" stroke-width="2.2" />
+          <line x1="408" y1="114" x2="408" y2="152" stroke="var(--fg-faint)" stroke-width="1.6" />
+          <line x1="639" y1="114" x2="639" y2="152" stroke="var(--fg-faint)" stroke-width="1.6" />
+          <line x1="923" y1="114" x2="923" y2="152" stroke="var(--amber)" stroke-width="2.2" />
+          <text x="560" y="138" text-anchor="middle" fill="var(--fg-muted)" font-size="14" font-weight="500">All talk to / bundle the same compiled core runtime (Connect HTTP+JSON / IPC)</text>
+
+          <!-- Layer 1: Shared Compiled Core Runtime -->
+          <g id="arch-layer-1" class="svg-clickable">
+            <rect class="layer-frame" x="12" y="152" width="1096" height="116" rx="12" fill="var(--surface)" stroke="var(--primary)" stroke-width="2.4" />
+            <text x="32" y="180" fill="var(--primary)" font-size="14" font-weight="700" letter-spacing="0.05em">SHARED COMPILED CORE RUNTIME (language_server binary)</text>
+
+            <rect x="32" y="196" width="250" height="54" rx="8" fill="var(--surface-inner)" stroke="var(--border)" stroke-width="1.4" />
+            <text x="157" y="228" text-anchor="middle" fill="var(--fg)" font-size="15" font-weight="500">Conversation &amp; Compaction</text>
+
+            <rect x="300" y="196" width="250" height="54" rx="8" fill="var(--surface-inner)" stroke="var(--border)" stroke-width="1.4" />
+            <text x="425" y="228" text-anchor="middle" fill="var(--fg)" font-size="15" font-weight="500">Agent Loop &amp; Subagents</text>
+
+            <rect x="568" y="196" width="250" height="54" rx="8" fill="var(--surface-inner)" stroke="var(--border)" stroke-width="1.4" />
+            <text x="693" y="228" text-anchor="middle" fill="var(--fg)" font-size="15" font-weight="500">Rules, Skills &amp; Hooks</text>
+
+            <rect x="836" y="196" width="252" height="54" rx="8" fill="var(--surface-inner)" stroke="var(--border)" stroke-width="1.4" />
+            <text x="962" y="228" text-anchor="middle" fill="var(--fg)" font-size="15" font-weight="500">Policies &amp; OS Sandbox</text>
+          </g>
+
+          <!-- Connectors -->
+          <line x1="290" y1="268" x2="290" y2="300" stroke="var(--fg-faint)" stroke-width="2" />
+          <line x1="830" y1="268" x2="830" y2="300" stroke="var(--fg-faint)" stroke-width="2" />
+
+          <!-- Layer 2: Local Execution -->
+          <g id="arch-layer-2" class="svg-clickable">
+            <rect class="layer-frame" x="12" y="300" width="534" height="98" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="32" y="332" fill="var(--fg-muted)" font-size="13" font-weight="700" letter-spacing="0.06em">LOCAL EXECUTION &amp; INTEGRATIONS</text>
+            <text x="32" y="368" fill="var(--fg)" font-size="16" font-weight="500">Files &amp; Git &middot; Sandboxed Shell &middot; Built-in Browser &middot; MCP Servers</text>
+          </g>
+
+          <!-- Layer 3: Model Backends -->
+          <g id="arch-layer-3" class="svg-clickable">
+            <rect class="layer-frame" x="574" y="300" width="534" height="98" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="594" y="332" fill="var(--fg-muted)" font-size="13" font-weight="700" letter-spacing="0.06em">MODEL BACKENDS</text>
+            <text x="594" y="368" fill="var(--fg)" font-size="16" font-weight="500">Gemini Cloud / Vertex AI &middot; Local (LiteRT / Ollama via SDK)</text>
+          </g>
+        </svg>
+      </div>
+
+      <footer class="detail-card">
+        <div class="detail-top">
+          <div id="archTitle" class="detail-title"></div>
+          <span id="archBadge" class="detail-badge"></span>
+        </div>
+        <p id="archBody" class="detail-body"></p>
+      </footer>
+    </section>
+
+    <!-- =========================================================
+         SLIDE 2: QUERY LIFECYCLE
+         ========================================================= -->
+    <section id="slide-1" class="slide-panel hidden" aria-label="Slide 2: Query Lifecycle">
+      <nav id="flowPills" class="pill-grid-6" aria-label="Query steps"></nav>
+
+      <div class="svg-stage">
+        <svg viewBox="0 0 1120 370" class="diagram-svg" role="img" aria-label="Query execution sequence diagram">
+          <defs>
+            <marker id="flowArrMuted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--fg-faint)" />
+            </marker>
+            <marker id="flowArrActive" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+            </marker>
+          </defs>
+
+          <!-- Actors -->
+          <g id="flow-actor-0" class="svg-clickable">
+            <rect x="16" y="10" width="224" height="68" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="128" y="40" text-anchor="middle" fill="var(--fg)" font-size="17" font-weight="700">Electron App UI</text>
+            <text x="128" y="62" text-anchor="middle" fill="var(--fg-muted)" font-size="13.5">Chat Canvas &amp; Panes</text>
+          </g>
+
+          <g id="flow-actor-1" class="svg-clickable">
+            <rect x="296" y="10" width="256" height="68" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="424" y="40" text-anchor="middle" fill="var(--fg)" font-size="17" font-weight="700">Local Runtime Binary</text>
+            <text x="424" y="62" text-anchor="middle" fill="var(--fg-muted)" font-size="13.5">language_server (RPC)</text>
+          </g>
+
+          <g id="flow-actor-2" class="svg-clickable">
+            <rect x="608" y="10" width="232" height="68" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="724" y="40" text-anchor="middle" fill="var(--fg)" font-size="17" font-weight="700">Gemini LLM</text>
+            <text x="724" y="62" text-anchor="middle" fill="var(--fg-muted)" font-size="13.5">Reasoning &amp; Tool Calls</text>
+          </g>
+
+          <g id="flow-actor-3" class="svg-clickable">
+            <rect x="892" y="10" width="212" height="68" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="998" y="40" text-anchor="middle" fill="var(--fg)" font-size="17" font-weight="700">Tools &amp; Sandbox</text>
+            <text x="998" y="62" text-anchor="middle" fill="var(--fg-muted)" font-size="13.5">FS / Shell / MCP / Agents</text>
+          </g>
+
+          <!-- Lifelines -->
+          <line x1="128" y1="78" x2="128" y2="356" stroke="var(--border-strong)" stroke-dasharray="4 6" stroke-width="1.5" />
+          <line x1="424" y1="78" x2="424" y2="356" stroke="var(--border-strong)" stroke-dasharray="4 6" stroke-width="1.5" />
+          <line x1="724" y1="78" x2="724" y2="356" stroke="var(--border-strong)" stroke-dasharray="4 6" stroke-width="1.5" />
+          <line x1="998" y1="78" x2="998" y2="356" stroke="var(--border-strong)" stroke-dasharray="4 6" stroke-width="1.5" />
+
+          <!-- Agentic Loop Box -->
+          <rect x="388" y="176" width="650" height="122" rx="10" fill="var(--surface-subtle)" stroke="var(--border-strong)" stroke-dasharray="6 4" stroke-width="1.4" />
+          <text x="404" y="196" fill="var(--fg-muted)" font-size="12" font-weight="700" letter-spacing="0.05em">AGENTIC LOOP (repeats until complete)</text>
+
+          <!-- Step 1 -->
+          <g id="flow-edge-0" class="svg-clickable">
+            <line x1="136" y1="114" x2="414" y2="114" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#flowArrMuted)" />
+            <text x="275" y="104" text-anchor="middle" fill="var(--fg)" font-size="14.5" font-weight="500">1. Submit query (Connect HTTP+JSON)</text>
+          </g>
+
+          <!-- Step 2 -->
+          <g id="flow-edge-1" class="svg-clickable">
+            <rect x="312" y="130" width="224" height="34" rx="7" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.6" />
+            <text x="424" y="152" text-anchor="middle" fill="var(--fg)" font-size="14" font-weight="500">2. Load Rules, Skills, History</text>
+          </g>
+
+          <!-- Step 3 -->
+          <g id="flow-edge-2" class="svg-clickable">
+            <line x1="432" y1="222" x2="714" y2="222" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#flowArrMuted)" />
+            <text x="573" y="212" text-anchor="middle" fill="var(--fg)" font-size="14" font-weight="500">3. Send context + tool schemas</text>
+          </g>
+
+          <!-- Step 4 -->
+          <g id="flow-edge-3" class="svg-clickable">
+            <line x1="716" y1="254" x2="434" y2="254" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#flowArrMuted)" />
+            <text x="575" y="244" text-anchor="middle" fill="var(--fg)" font-size="14" font-weight="500">4. Stream thoughts &amp; tool call</text>
+          </g>
+
+          <!-- Step 5 -->
+          <g id="flow-edge-4" class="svg-clickable">
+            <line x1="434" y1="286" x2="988" y2="286" stroke="var(--fg-faint)" stroke-width="2.4" marker-start="url(#flowArrMuted)" marker-end="url(#flowArrMuted)" />
+            <text x="711" y="276" text-anchor="middle" fill="var(--fg)" font-size="14" font-weight="500">5. Policy check &rarr; Sandbox / MCP / Subagent &rarr; result</text>
+          </g>
+
+          <!-- Step 6 -->
+          <g id="flow-edge-5" class="svg-clickable">
+            <line x1="416" y1="334" x2="138" y2="334" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#flowArrMuted)" />
+            <text x="277" y="323" text-anchor="middle" fill="var(--fg)" font-size="14.5" font-weight="500">6. Stream reply, artifacts &amp; save log</text>
+          </g>
+        </svg>
+      </div>
+
+      <footer class="detail-card">
+        <div class="detail-top">
+          <div id="flowTitle" class="detail-title"></div>
+          <span id="flowBadge" class="detail-badge"></span>
+        </div>
+        <p id="flowBody" class="detail-body"></p>
+      </footer>
+    </section>
+
+    <!-- =========================================================
+         SLIDE 3: WHAT IS ALPHAEVOLVE?
+         ========================================================= -->
+    <section id="slide-2" class="slide-panel hidden" aria-label="Slide 3: What is AlphaEvolve">
+      <nav id="aePills" class="pill-grid-5" aria-label="AlphaEvolve evolutionary loop steps"></nav>
+
+      <div class="svg-stage">
+        <svg viewBox="0 0 1120 330" class="diagram-svg" role="img" aria-label="AlphaEvolve closed-loop evolutionary architecture">
+          <defs>
+            <marker id="aeArrMuted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--fg-faint)" />
+            </marker>
+            <marker id="aeArrActive" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+            </marker>
+          </defs>
+
+          <!-- Left Trust Zone: Your Machine -->
+          <rect x="14" y="10" width="510" height="308" rx="14" fill="var(--surface-subtle)" stroke="var(--border-strong)" stroke-dasharray="6 5" stroke-width="1.6" />
+          <text x="34" y="36" fill="var(--green)" font-size="12.5" font-weight="700" letter-spacing="0.08em">YOUR MACHINE (PRIVATE DATA NEVER LEAVES)</text>
+
+          <!-- Right Trust Zone: Gemini Enterprise Cloud -->
+          <rect x="596" y="10" width="510" height="308" rx="14" fill="var(--surface-subtle)" stroke="var(--border-strong)" stroke-dasharray="6 5" stroke-width="1.6" />
+          <text x="616" y="36" fill="var(--primary)" font-size="12.5" font-weight="700" letter-spacing="0.08em">GEMINI ENTERPRISE CLOUD (IDEA MACHINE)</text>
+
+          <!-- Node 0: Seed Program (Top Left) -->
+          <g id="ae-node-0" class="svg-clickable">
+            <rect x="38" y="56" width="462" height="96" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="60" y="88" fill="var(--fg)" font-size="17" font-weight="700">Seed Code — initial_program.py</text>
+            <text x="60" y="113" fill="var(--fg-muted)" font-size="13.5">Starting "paper airplane" that works okay but is slow or naive.</text>
+            <text x="60" y="135" fill="var(--amber)" font-size="13" font-family="monospace"># EVOLVE-BLOCK-START ... # EVOLVE-BLOCK-END</text>
+          </g>
+
+          <!-- Node 1: Gemini Mutator (Top Right) -->
+          <g id="ae-node-1" class="svg-clickable">
+            <rect x="620" y="56" width="462" height="96" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="642" y="88" fill="var(--fg)" font-size="17" font-weight="700">Gemini Code Mutator (Idea Machine)</text>
+            <text x="642" y="113" fill="var(--fg-muted)" font-size="13.5">Reads top-scoring parent programs and proposes new</text>
+            <text x="642" y="135" fill="var(--fg-muted)" font-size="13.5">algorithm rewrites strictly inside the evolve block.</text>
+          </g>
+
+          <!-- Node 2: Honest Judge Evaluator (Bottom Left) -->
+          <g id="ae-node-2" class="svg-clickable">
+            <rect x="38" y="198" width="462" height="98" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="60" y="230" fill="var(--fg)" font-size="17" font-weight="700">Honest Judge — evaluator.py</text>
+            <text x="60" y="255" fill="var(--fg-muted)" font-size="13.5">Runs candidate code locally against real test instances</text>
+            <text x="60" y="277" fill="var(--green)" font-size="13.5" font-weight="600">Measures objective numeric score (no LLM guessing)</text>
+          </g>
+
+          <!-- Node 3: Population Archive / Best Algorithm (Bottom Right) -->
+          <g id="ae-node-3" class="svg-clickable">
+            <rect x="620" y="198" width="462" height="98" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <text x="642" y="230" fill="var(--fg)" font-size="17" font-weight="700">AlphaEvolve Experiment Archive</text>
+            <text x="642" y="255" fill="var(--fg-muted)" font-size="13.5">Hill-climbs on your scores: keeps winners, drops losers,</text>
+            <text x="642" y="277" fill="var(--primary)" font-size="13.5" font-weight="600">and outputs a fast, reusable winning algorithm.</text>
+          </g>
+
+          <!-- Edge 0: 1. Upload Seed + Baseline Score -->
+          <g id="ae-edge-0" class="svg-clickable">
+            <line x1="504" y1="88" x2="612" y2="88" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#aeArrMuted)" />
+            <text x="560" y="77" text-anchor="middle" fill="var(--fg)" font-size="12.5" font-weight="600">1. Seed + score</text>
+          </g>
+
+          <!-- Edge 1: 2. acquirePrograms (Candidate code) -->
+          <g id="ae-edge-1" class="svg-clickable">
+            <line x1="616" y1="138" x2="504" y2="216" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#aeArrMuted)" />
+            <text x="560" y="166" text-anchor="middle" fill="var(--fg)" font-size="12.5" font-weight="600">2. Candidate</text>
+          </g>
+
+          <!-- Edge 2: 3. Local Test & Score -->
+          <g id="ae-edge-2" class="svg-clickable">
+            <line x1="269" y1="154" x2="269" y2="192" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#aeArrMuted)" />
+            <text x="202" y="178" text-anchor="middle" fill="var(--fg)" font-size="12.5" font-weight="600">3. Run &amp; measure</text>
+          </g>
+
+          <!-- Edge 3: 4. submitProgramsEvaluations (Numeric score) -->
+          <g id="ae-edge-3" class="svg-clickable">
+            <line x1="504" y1="252" x2="612" y2="252" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#aeArrMuted)" />
+            <text x="560" y="241" text-anchor="middle" fill="var(--fg)" font-size="12.5" font-weight="600">4. Submit score</text>
+          </g>
+
+          <!-- Edge 4: 5. Breed next generation / Export winner -->
+          <g id="ae-edge-4" class="svg-clickable">
+            <line x1="851" y1="196" x2="851" y2="158" stroke="var(--fg-faint)" stroke-width="2.4" marker-end="url(#aeArrMuted)" />
+            <text x="926" y="180" text-anchor="middle" fill="var(--fg)" font-size="12.5" font-weight="600">5. Evolve best</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="fit-grid">
+        <div class="fit-box">
+          <div class="fit-tag fit-good">Reach For AlphaEvolve When</div>
+          You have an NP-hard optimization or search problem (like vehicle routing or packing), a working baseline, and a fast script that scores any solution objectively.
+        </div>
+        <div class="fit-box">
+          <div class="fit-tag fit-bad">Do Not Reach For It When</div>
+          You want everyday app code, UI components, linting, or refactors where there is no numeric scoreboard to climb.
+        </div>
+      </div>
+
+      <footer class="detail-card">
+        <div class="detail-top">
+          <div id="aeTitle" class="detail-title"></div>
+          <span id="aeBadge" class="detail-badge"></span>
+        </div>
+        <p id="aeBody" class="detail-body"></p>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const SLIDE_TITLES = [
+        'Antigravity Architecture & SDK',
+        'What Happens When a Query Is Submitted',
+        'What Is AlphaEvolve? — Evolutionary Coding Agent'
+      ];
+
+      const ARCH_LAYERS = [
+        {
+          badge: 'Sibling Frontends',
+          title: 'Client Surfaces — App, IDE, CLI, and Python SDK are Siblings',
+          body: 'The Antigravity Desktop App does NOT run the Python SDK under the hood. Instead, the Electron App, IDE, agy CLI, and google-antigravity Python SDK are parallel clients that all talk to the same compiled core runtime.'
+        },
+        {
+          badge: 'language_server',
+          title: 'Shared Compiled Core Runtime (language_server binary)',
+          body: 'The native engine that powers both the desktop app and the Python SDK (bundled inside SDK PyPI wheels). It owns conversation state, context compaction, the agentic loop, subagent routing, customization discovery, hooks, and OS-level sandboxing.'
+        },
+        {
+          badge: 'Runs on Your Mac',
+          title: 'Local Execution & Integrations',
+          body: 'Tools run locally inside your workspace and sandbox: filesystem read/edit, terminal commands, built-in browser automation, background tasks/cron, and external MCP servers (Stdio / SSE / HTTP).'
+        },
+        {
+          badge: 'Cloud / Local LLM',
+          title: 'Model Backends',
+          body: 'Connects to hosted Gemini models (or Gemini Enterprise / Vertex AI). In the Python SDK, ConnectionStrategy also supports on-device models via LiteRT or OpenAI-compatible local servers (Ollama, LM Studio).'
+        }
+      ];
+
+      const FLOW_STEPS = [
+        {
+          pill: '1. Submit',
+          badge: 'UI → Runtime',
+          actors: [0, 1],
+          title: '1. Query Submitted from Electron UI',
+          body: 'You type a prompt (plus optional @mentions, files, or /slash commands) in the Chat Canvas. The Electron frontend posts the turn to the local Antigravity runtime over Connect HTTP+JSON with a local CSRF token.'
+        },
+        {
+          pill: '2. Context',
+          badge: 'Runtime Prep',
+          actors: [1],
+          title: '2. Context Assembly & Customization Injection',
+          body: 'The runtime loads conversation history (compacting if needed), resolves @mentions, injects always-on Rules (GEMINI.md / AGENTS.md), adds Skill names/descriptions (progressive disclosure), attaches tool/MCP schemas, and runs pre-turn Hooks.'
+        },
+        {
+          pill: '3. Infer',
+          badge: 'Runtime → LLM',
+          actors: [1, 2],
+          title: '3. Prompt & Tool Schemas Sent to Gemini',
+          body: 'The runtime streams the assembled system instructions, history, and tool declarations to the selected Gemini model backend.'
+        },
+        {
+          pill: '4. Decide',
+          badge: 'LLM → Runtime',
+          actors: [2, 1],
+          title: '4. Model Streams Reasoning & Tool Calls',
+          body: 'The model emits thinking tokens and decides whether it can answer directly or needs to invoke tools (read/edit files, run shell commands, query MCP servers, or spawn subagents).'
+        },
+        {
+          pill: '5. Execute',
+          badge: 'Policy + Sandbox',
+          actors: [1, 3],
+          title: '5. Permission Check, Tool Execution & Loop',
+          body: 'Each tool call passes through global/project policies (allowlists, sandbox mode, or user approval prompts) and pre/post-tool Hooks. Outputs are fed back to the model; steps 3–5 repeat until the task is done.'
+        },
+        {
+          pill: '6. Stream',
+          badge: 'Runtime → UI',
+          actors: [1, 0],
+          title: '6. Stream Response & Persist Transcript',
+          body: 'Tokens, status updates, and artifacts stream live into the Chat Canvas and side pane, while the full transcript and artifacts are persisted under ~/.gemini/antigravity/brain/<conversation-id>/.'
+        }
+      ];
+
+      const AE_STEPS = [
+        {
+          pill: '1. Seed Code',
+          badge: 'initial_program.py',
+          nodes: [0, 1],
+          title: '1. Start with a Simple Seed Program',
+          body: 'Like folding a basic paper airplane that flies 3 feet, you give AlphaEvolve a working starter script (initial_program.py) and wrap only the part it is allowed to rewrite inside # EVOLVE-BLOCK comments.'
+        },
+        {
+          pill: '2. Gemini Mutates',
+          badge: 'acquirePrograms',
+          nodes: [1, 2],
+          title: '2. Gemini Suggests Smarter Code Variations',
+          body: 'Gemini acts as the idea machine: it inspects the highest-scoring programs so far and rewrites the evolve block with new heuristics (for example, Clarke-Wright savings or 2-opt route swaps). Your worker pulls each candidate via acquirePrograms.'
+        },
+        {
+          pill: '3. Honest Judge',
+          badge: 'Local evaluator.py',
+          nodes: [0, 2],
+          title: '3. Test & Measure Locally with evaluator.py',
+          body: 'Instead of trusting what sounds good, your evaluator.py actually runs the candidate code on your machine against real test cases and calculates a hard number. Customer data and problem instances never leave your network.'
+        },
+        {
+          pill: '4. Keep Winners',
+          badge: 'submitEvaluations',
+          nodes: [2, 3],
+          title: '4. Submit the Score — Keep Winners, Toss Losers',
+          body: 'Your script sends only the numeric score back via submitProgramsEvaluations. Candidates that beat previous scores enter the survivor pool; broken or slower candidates are thrown away.'
+        },
+        {
+          pill: '5. Evolved Winner',
+          badge: 'Reusable Heuristic',
+          nodes: [3, 1],
+          title: '5. Repeat Until a Fast Algorithm Emerges',
+          body: 'Top survivors feed the next round of Gemini mutations. After dozens or thousands of rounds, you get plain Python code that runs in milliseconds on brand-new inputs without needing an LLM at runtime.'
+        }
+      ];
+
+      const slideEls = [
+        document.getElementById('slide-0'),
+        document.getElementById('slide-1'),
+        document.getElementById('slide-2')
+      ];
+      const tabBtns = Array.from(document.querySelectorAll('[data-slide]'));
+      const progressFill = document.getElementById('progressFill');
+      const slideTitle = document.getElementById('slideTitle');
+      const slideNum = document.getElementById('slideNum');
+      const archHint = document.getElementById('archHint');
+      const stepControls = document.getElementById('stepControls');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnPlay = document.getElementById('btnPlay');
+      const btnNext = document.getElementById('btnNext');
+      const btnTheme = document.getElementById('btnTheme');
+
+      const archTitle = document.getElementById('archTitle');
+      const archBadge = document.getElementById('archBadge');
+      const archBody = document.getElementById('archBody');
+
+      const flowPills = document.getElementById('flowPills');
+      const flowTitle = document.getElementById('flowTitle');
+      const flowBadge = document.getElementById('flowBadge');
+      const flowBody = document.getElementById('flowBody');
+
+      const aePills = document.getElementById('aePills');
+      const aeTitle = document.getElementById('aeTitle');
+      const aeBadge = document.getElementById('aeBadge');
+      const aeBody = document.getElementById('aeBody');
+
+      let activeSlide = 0;
+      let archIdx = 1;
+      let flowIdx = 0;
+      let aeIdx = 0;
+      let playTimer = null;
+
+      function stopPlay() {
+        if (playTimer !== null) {
+          clearInterval(playTimer);
+          playTimer = null;
+          btnPlay.textContent = 'Auto-play';
+        }
+      }
+
+      function stepForwardWrap() {
+        if (activeSlide === 1) {
+          renderFlow(flowIdx + 1);
+        } else if (activeSlide === 2) {
+          renderAe(aeIdx + 1);
+        }
+      }
+
+      function stepBackwardWrap() {
+        if (activeSlide === 1) {
+          renderFlow(flowIdx - 1);
+        } else if (activeSlide === 2) {
+          renderAe(aeIdx - 1);
+        }
+      }
+
+      function togglePlay() {
+        if (playTimer !== null) {
+          stopPlay();
+        } else if (activeSlide === 1 || activeSlide === 2) {
+          btnPlay.textContent = 'Pause';
+          stepForwardWrap();
+          playTimer = setInterval(stepForwardWrap, 2500);
+        }
+      }
+
+      function showSlide(idx) {
+        stopPlay();
+        activeSlide = Math.max(0, Math.min(slideEls.length - 1, idx));
+        slideEls.forEach(function (el, i) {
+          el.classList.toggle('hidden', i !== activeSlide);
+        });
+        tabBtns.forEach(function (btn, i) {
+          btn.classList.toggle('active', i === activeSlide);
+        });
+        slideTitle.textContent = SLIDE_TITLES[activeSlide];
+        slideNum.textContent = String(activeSlide + 1).padStart(2, '0');
+        progressFill.style.width = ((activeSlide + 1) / slideEls.length * 100) + '%';
+
+        const hasSteps = activeSlide === 1 || activeSlide === 2;
+        archHint.classList.toggle('hidden', hasSteps);
+        stepControls.classList.toggle('hidden', !hasSteps);
+      }
+
+      function renderArch(idx) {
+        archIdx = (idx + ARCH_LAYERS.length) % ARCH_LAYERS.length;
+        const item = ARCH_LAYERS[archIdx];
+        archTitle.textContent = item.title;
+        archBadge.textContent = item.badge;
+        archBody.textContent = item.body;
+
+        for (let i = 0; i < ARCH_LAYERS.length; i++) {
+          const g = document.getElementById('arch-layer-' + i);
+          const frame = g.querySelector('.layer-frame');
+          const active = i === archIdx;
+          g.style.opacity = active ? '1' : '0.7';
+          frame.setAttribute('stroke', active ? 'var(--primary)' : 'var(--border-strong)');
+          frame.setAttribute('stroke-width', active ? '2.6' : '1.8');
+        }
+      }
+
+      function renderFlow(idx) {
+        flowIdx = (idx + FLOW_STEPS.length) % FLOW_STEPS.length;
+        const step = FLOW_STEPS[flowIdx];
+        flowTitle.textContent = step.title;
+        flowBadge.textContent = step.badge;
+        flowBody.textContent = step.body;
+
+        Array.from(flowPills.children).forEach(function (pill, i) {
+          pill.classList.toggle('active', i === flowIdx);
+        });
+
+        for (let a = 0; a < 4; a++) {
+          const rect = document.querySelector('#flow-actor-' + a + ' rect');
+          const activeActor = step.actors.indexOf(a) !== -1;
+          rect.setAttribute('stroke', activeActor ? 'var(--primary)' : 'var(--border-strong)');
+          rect.setAttribute('stroke-width', activeActor ? '2.5' : '1.8');
+        }
+
+        for (let i = 0; i < FLOW_STEPS.length; i++) {
+          const g = document.getElementById('flow-edge-' + i);
+          const line = g.querySelector('line');
+          const rect = g.querySelector('rect');
+          const active = i === flowIdx;
+          g.style.opacity = active ? '1' : '0.42';
+
+          if (line) {
+            line.setAttribute('stroke', active ? 'var(--primary)' : 'var(--fg-faint)');
+            line.setAttribute('stroke-width', active ? '3.4' : '2.2');
+            line.setAttribute('marker-end', active ? 'url(#flowArrActive)' : 'url(#flowArrMuted)');
+            if (line.hasAttribute('marker-start')) {
+              line.setAttribute('marker-start', active ? 'url(#flowArrActive)' : 'url(#flowArrMuted)');
+            }
+            line.classList.toggle('edge-animated', active);
+          }
+
+          if (rect) {
+            rect.setAttribute('stroke', active ? 'var(--primary)' : 'var(--border-strong)');
+            rect.setAttribute('stroke-width', active ? '2.6' : '1.6');
+          }
+        }
+      }
+
+      function renderAe(idx) {
+        aeIdx = (idx + AE_STEPS.length) % AE_STEPS.length;
+        const step = AE_STEPS[aeIdx];
+        aeTitle.textContent = step.title;
+        aeBadge.textContent = step.badge;
+        aeBody.textContent = step.body;
+
+        Array.from(aePills.children).forEach(function (pill, i) {
+          pill.classList.toggle('active', i === aeIdx);
+        });
+
+        for (let n = 0; n < 4; n++) {
+          const rect = document.querySelector('#ae-node-' + n + ' rect');
+          const activeNode = step.nodes.indexOf(n) !== -1;
+          rect.setAttribute('stroke', activeNode ? 'var(--primary)' : 'var(--border-strong)');
+          rect.setAttribute('stroke-width', activeNode ? '2.6' : '1.8');
+        }
+
+        for (let i = 0; i < AE_STEPS.length; i++) {
+          const g = document.getElementById('ae-edge-' + i);
+          const line = g.querySelector('line');
+          const active = i === aeIdx;
+          g.style.opacity = active ? '1' : '0.4';
+          line.setAttribute('stroke', active ? 'var(--primary)' : 'var(--fg-faint)');
+          line.setAttribute('stroke-width', active ? '3.4' : '2.2');
+          line.setAttribute('marker-end', active ? 'url(#aeArrActive)' : 'url(#aeArrMuted)');
+          line.classList.toggle('edge-animated', active);
+        }
+      }
+
+      // Build pills safely
+      FLOW_STEPS.forEach(function (s, idx) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pill-btn';
+        b.textContent = s.pill;
+        b.addEventListener('click', function () { stopPlay(); renderFlow(idx); });
+        flowPills.appendChild(b);
+      });
+
+      AE_STEPS.forEach(function (s, idx) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pill-btn';
+        b.textContent = s.pill;
+        b.addEventListener('click', function () { stopPlay(); renderAe(idx); });
+        aePills.appendChild(b);
+      });
+
+      // Wire SVG click handlers
+      for (let i = 0; i < ARCH_LAYERS.length; i++) {
+        document.getElementById('arch-layer-' + i).addEventListener('click', function () {
+          renderArch(i);
+        });
+      }
+      for (let i = 0; i < FLOW_STEPS.length; i++) {
+        document.getElementById('flow-edge-' + i).addEventListener('click', function () {
+          stopPlay();
+          renderFlow(i);
+        });
+      }
+      const actorDefault = [0, 1, 3, 4];
+      for (let a = 0; a < 4; a++) {
+        document.getElementById('flow-actor-' + a).addEventListener('click', function () {
+          stopPlay();
+          renderFlow(actorDefault[a]);
+        });
+      }
+      for (let i = 0; i < AE_STEPS.length; i++) {
+        document.getElementById('ae-edge-' + i).addEventListener('click', function () {
+          stopPlay();
+          renderAe(i);
+        });
+      }
+      const aeNodeDefault = [0, 1, 2, 4];
+      for (let n = 0; n < 4; n++) {
+        document.getElementById('ae-node-' + n).addEventListener('click', function () {
+          stopPlay();
+          renderAe(aeNodeDefault[n]);
+        });
+      }
+
+      // Wire top controls
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          showSlide(parseInt(btn.getAttribute('data-slide'), 10));
+        });
+      });
+
+      btnPrev.addEventListener('click', function () { stopPlay(); stepBackwardWrap(); });
+      btnNext.addEventListener('click', function () { stopPlay(); stepForwardWrap(); });
+      btnPlay.addEventListener('click', togglePlay);
+
+      btnTheme.addEventListener('click', function () {
+        const root = document.documentElement;
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        btnTheme.textContent = next === 'dark' ? 'Light' : 'Dark';
+      });
+
+      // Keyboard navigation across all 3 slides
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'PageDown') {
+          e.preventDefault();
+          showSlide(activeSlide + 1);
+        } else if (e.key === 'PageUp') {
+          e.preventDefault();
+          showSlide(activeSlide - 1);
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          stopPlay();
+          if (activeSlide === 0) {
+            renderFlow(0);
+            showSlide(1);
+          } else if (activeSlide === 1) {
+            if (flowIdx < FLOW_STEPS.length - 1) {
+              renderFlow(flowIdx + 1);
+            } else {
+              renderAe(0);
+              showSlide(2);
+            }
+          } else if (activeSlide === 2 && aeIdx < AE_STEPS.length - 1) {
+            renderAe(aeIdx + 1);
+          }
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          stopPlay();
+          if (activeSlide === 2) {
+            if (aeIdx > 0) {
+              renderAe(aeIdx - 1);
+            } else {
+              showSlide(1);
+            }
+          } else if (activeSlide === 1) {
+            if (flowIdx > 0) {
+              renderFlow(flowIdx - 1);
+            } else {
+              showSlide(0);
+            }
+          }
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          if (activeSlide === 0) {
+            showSlide(1);
+          } else {
+            togglePlay();
+          }
+        } else if (e.key >= '1' && e.key <= '6') {
+          const k = parseInt(e.key, 10) - 1;
+          stopPlay();
+          if (activeSlide === 0 && k < ARCH_LAYERS.length) renderArch(k);
+          if (activeSlide === 1 && k < FLOW_STEPS.length) renderFlow(k);
+          if (activeSlide === 2 && k < AE_STEPS.length) renderAe(k);
+        }
+      });
+
+      // Initialize
+      renderArch(1);
+      renderFlow(0);
+      renderAe(0);
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>

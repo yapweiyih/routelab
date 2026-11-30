@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- TODO(security): Configure strict Content-Security-Policy, X-Frame-Options: DENY, and X-Content-Type-Options: nosniff HTTP headers when serving over a web server. -->
+  <title>Autonomous Alpha Factor Discovery — Google Office Onsite</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      --bg: #0b0d12;
+      --surface: #14171f;
+      --surface-inner: #0d1016;
+      --surface-subtle: rgba(20, 23, 31, 0.58);
+      --border: #262b38;
+      --border-strong: #374055;
+      --fg: #f3f4f6;
+      --fg-muted: #9ca3af;
+      --fg-faint: #6b7280;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-fg: #ffffff;
+      --primary-glow: rgba(59, 130, 246, 0.25);
+      --amber: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --surface: #f8f9fa;
+      --surface-inner: #ffffff;
+      --surface-subtle: rgba(241, 243, 244, 0.85);
+      --border: #dadce0;
+      --border-strong: #bdc1c6;
+      --fg: #202124;
+      --fg-muted: #5f6368;
+      --fg-faint: #6b7075;
+      --primary: #1967d2;
+      --primary-hover: #174ea6;
+      --primary-fg: #ffffff;
+      --primary-glow: rgba(25, 103, 210, 0.2);
+      --amber: #d97706;
+      --green: #059669;
+      --red: #dc2626;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .progress-track { height: 3px; width: 100%; background: var(--border); }
+    .progress-fill { height: 100%; background: var(--primary); box-shadow: 0 0 12px var(--primary-glow); transition: width 240ms ease; }
+
+    .shell {
+      flex: 1 1 auto;
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--fg-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+
+    .tab-btn:hover { color: var(--fg); }
+    .tab-btn.active { background: var(--primary); color: var(--primary-fg); }
+
+    .right-controls { display: flex; align-items: center; gap: 8px; }
+    .ctrl-group { display: flex; align-items: center; gap: 6px; }
+    .hint-label { font-size: 13px; color: var(--fg-muted); }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); min-width: 86px; }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .hidden { display: none !important; }
+
+    .heading-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .slide-title { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; }
+    .slide-counter {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--fg-muted);
+      letter-spacing: 0.08em;
+    }
+    .slide-counter b { color: var(--primary); }
+
+    .slide-panel { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; }
+
+    /* Slide 1 cards */
+    .hero-banner {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--primary);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hero-eyebrow {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .hero-text { font-size: 16px; line-height: 1.5; color: var(--fg); }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 15px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color 150ms ease, transform 150ms ease;
+    }
+
+    .card-clickable { cursor: pointer; }
+    .card-clickable:hover { border-color: var(--border-strong); }
+    .card-clickable.active { border-color: var(--primary); box-shadow: 0 4px 18px var(--primary-glow); }
+
+    .card-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--fg-muted);
+    }
+
+    .kicker-blue { color: var(--primary); }
+    .kicker-green { color: var(--green); }
+    .kicker-amber { color: var(--amber); }
+
+    .card-title { font-size: 16px; font-weight: 700; color: var(--fg); }
+    .card-body { font-size: 13.5px; line-height: 1.5; color: var(--fg-muted); }
+
+    /* Pills */
+    .pill-btn {
+      appearance: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+    .pill-btn:hover { color: var(--fg); border-color: var(--border-strong); }
+    .pill-btn.active { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); box-shadow: 0 4px 14px var(--primary-glow); }
+
+    /* SVG */
+    .diagram-svg { width: 100%; height: auto; max-height: 58vh; display: block; }
+    .svg-clickable { cursor: pointer; transition: opacity 180ms ease; }
+    @keyframes dashMove { to { stroke-dashoffset: -28; } }
+    .edge-animated { stroke-dasharray: 8 7; animation: dashMove 0.85s linear infinite; }
+
+    /* KPI Tiles (Slide 3) */
+    .kpi-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 14px;
+    }
+    .kpi-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--fg-muted);
+    }
+    .kpi-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--fg);
+    }
+    .val-good { color: var(--green); }
+    .val-bad { color: var(--red); }
+    .val-blue { color: var(--primary); }
+
+    .code-box {
+      background: var(--surface-inner);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--fg);
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    /* Checklist (Slide 4) */
+    .check-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--surface-inner);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--fg-muted);
+      cursor: pointer;
+    }
+    .check-box {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1.5px solid var(--border-strong);
+      flex: none;
+      margin-top: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary-fg);
+    }
+    .check-item.checked .check-box { background: var(--green); border-color: var(--green); }
+    .check-item.checked { border-color: var(--green); color: var(--fg); }
+
+    /* Detail Card */
+    .detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .detail-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .detail-title { font-size: 15px; font-weight: 700; color: var(--fg); }
+    .detail-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 5px;
+      background: var(--surface-inner);
+      border: 1px solid var(--border-strong);
+      color: var(--fg-muted);
+    }
+    .detail-body { font-size: 14px; line-height: 1.5; color: var(--fg-muted); }
+
+    @media (max-width: 900px) {
+      .grid-3, .grid-2, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .edge-animated { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track">
+    <div id="progressFill" class="progress-fill" style="width: 25%"></div>
+  </div>
+
+  <main class="shell">
+    <header class="top-bar">
+      <div class="segmented" role="tablist" aria-label="Onsite slides">
+        <button type="button" class="tab-btn active" data-slide="0">1. Mission</button>
+        <button type="button" class="tab-btn" data-slide="1">2. Architecture</button>
+        <button type="button" class="tab-btn" data-slide="2">3. Live Results</button>
+        <button type="button" class="tab-btn" data-slide="3">4. Onsite Plan</button>
+      </div>
+
+      <div class="right-controls">
+        <span id="topHint" class="hint-label">Click any card to inspect</span>
+        <div id="stepControls" class="ctrl-group hidden">
+          <button id="btnPrev" type="button" class="btn">Prev</button>
+          <button id="btnPlay" type="button" class="btn btn-primary">Auto-play</button>
+          <button id="btnNext" type="button" class="btn">Next</button>
+        </div>
+        <button id="btnTheme" type="button" class="btn">Light</button>
+      </div>
+    </header>
+
+    <div class="heading-row">
+      <h1 id="slideTitle" class="slide-title">Onsite Mission — Autonomous Alpha-Factor Discovery</h1>
+      <span class="slide-counter">SLIDE <b id="slideNum">01</b> / 04 &middot; &larr;/&rarr; navigate</span>
+    </div>
+
+    <!-- =========================================================
+         SLIDE 1: MISSION
+         ========================================================= -->
+    <section id="slide-0" class="slide-panel">
+      <div class="hero-banner">
+        <div class="hero-eyebrow">Google Office Working Session &middot; Index-Enhanced Quant Fund ($1.5B AUM)</div>
+        <div class="hero-text">
+          Build a live, IP-safe "signal factory" in 3 hours: give AlphaEvolve one simple starter trading factor, score every AI rewrite locally on out-of-sample return and decay, and keep only durable winners.
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div id="m-card-0" class="card card-clickable active">
+          <div class="card-kicker kicker-amber">1. Core Business Pain</div>
+          <div class="card-title">Factors Decay Faster Than Humans Can Code</div>
+          <p class="card-body">Competitors and tighter risk models arbitrage away signals quickly. Static ML pipelines and manual coding loops struggle to keep the pipeline full of fresh, low-turnover alpha.</p>
+        </div>
+
+        <div id="m-card-1" class="card card-clickable">
+          <div class="card-kicker kicker-blue">2. What We Build Live</div>
+          <div class="card-title">Closed-Loop Factor Factory + Smart Harness</div>
+          <p class="card-body">Wire a local backtest judge (evaluator.py) to AlphaEvolve so Gemini mutates factor formulas against out-of-sample Sharpe, IC, turnover, and persistence — managed inside an Antigravity harness.</p>
+        </div>
+
+        <div id="m-card-2" class="card card-clickable">
+          <div class="card-kicker kicker-green">3. Why Google Stands Apart</div>
+          <div class="card-title">Evolutionary Search + Local Data Boundary</div>
+          <p class="card-body">Moves beyond a generic Claude Code vs. Gemini chat debate: AWS Bedrock has no native AlphaEvolve loop, and running the backtest locally keeps market data and formulas inside the fund's perimeter.</p>
+        </div>
+      </div>
+
+      <footer class="detail-card">
+        <div class="detail-top">
+          <div id="mTitle" class="detail-title"></div>
+          <span id="mBadge" class="detail-badge"></span>
+        </div>
+        <p id="mBody" class="detail-body"></p>
+      </footer>
+    </section>
+
+    <!-- =========================================================
+         SLIDE 2: ARCHITECTURE & TRUST BOUNDARY
+         ========================================================= -->
+    <section id="slide-1" class="slide-panel hidden">
+      <svg viewBox="0 0 1120 355" class="diagram-svg" role="img" aria-label="Quant Factor Lab trust boundary architecture">
+        <defs>
+          <marker id="qArrMuted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--fg-faint)" />
+          </marker>
+          <marker id="qArrActive" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+          </marker>
+        </defs>
+
+        <!-- Left Boundary: Fund Environment -->
+        <rect x="14" y="10" width="510" height="332" rx="14" fill="var(--surface-subtle)" stroke="var(--green)" stroke-dasharray="6 5" stroke-width="1.8" />
+        <text x="34" y="36" fill="var(--green)" font-size="12.5" font-weight="700" letter-spacing="0.08em">FUND ENVIRONMENT (MARKET DATA &amp; RISK IP NEVER LEAVE)</text>
+
+        <!-- Right Boundary: Google Cloud -->
+        <rect x="596" y="10" width="510" height="332" rx="14" fill="var(--surface-subtle)" stroke="var(--primary)" stroke-dasharray="6 5" stroke-width="1.8" />
+        <text x="616" y="36" fill="var(--primary)" font-size="12.5" font-weight="700" letter-spacing="0.08em">GOOGLE CLOUD (GEMINI ENTERPRISE + ALPHAEVOLVE)</text>
+
+        <!-- Node 0: Antigravity Harness -->
+        <g id="a-node-0" class="svg-clickable">
+          <rect class="box-rect" x="36" y="56" width="466" height="110" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+          <text x="56" y="88" fill="var(--fg)" font-size="16.5" font-weight="700">1. Antigravity Harness + Smart Routing</text>
+          <text x="56" y="114" fill="var(--fg-muted)" font-size="13.5">Holds proprietary research rules &amp; skills locally.</text>
+          <text x="56" y="137" fill="var(--amber)" font-size="13">Flash: data/test plumbing &middot; Flagship: quant math hypotheses</text>
+        </g>
+
+        <!-- Node 1: Local Evaluator -->
+        <g id="a-node-1" class="svg-clickable">
+          <rect class="box-rect" x="36" y="206" width="466" height="114" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+          <text x="56" y="238" fill="var(--fg)" font-size="16.5" font-weight="700">2. Honest Local Judge (evaluator.py)</text>
+          <text x="56" y="264" fill="var(--fg-muted)" font-size="13.5">Strict no-lookahead daily simulation on fund's universe.</text>
+          <text x="56" y="287" fill="var(--green)" font-size="13">Scores: OOS Net Sharpe &middot; OOS IC &middot; Persistence &middot; Turnover</text>
+        </g>
+
+        <!-- Node 2: AlphaEvolve Engine -->
+        <g id="a-node-2" class="svg-clickable">
+          <rect class="box-rect" x="618" y="56" width="466" height="110" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+          <text x="638" y="88" fill="var(--fg)" font-size="16.5" font-weight="700">3. AlphaEvolve Evolutionary Mutator</text>
+          <text x="638" y="114" fill="var(--fg-muted)" font-size="13.5">Rewrites ONLY code inside # EVOLVE-BLOCK markers.</text>
+          <text x="638" y="137" fill="var(--primary)" font-size="13">Tests volatility scaling, sector neutrality &amp; horizon smoothing</text>
+        </g>
+
+        <!-- Node 3: Survivor Archive -->
+        <g id="a-node-3" class="svg-clickable">
+          <rect class="box-rect" x="618" y="206" width="466" height="114" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+          <text x="638" y="238" fill="var(--fg)" font-size="16.5" font-weight="700">4. Hill-Climbing Population Archive</text>
+          <text x="638" y="264" fill="var(--fg-muted)" font-size="13.5">Ranks programs solely by your submitted float score.</text>
+          <text x="638" y="287" fill="var(--primary)" font-size="13">Keeps durable winners &middot; drops overfit / high-churn signals</text>
+        </g>
+
+        <!-- Boundary arrows -->
+        <line id="a-edge-top" x1="612" y1="112" x2="508" y2="112" stroke="var(--primary)" stroke-width="2.6" marker-end="url(#qArrActive)" class="edge-animated" />
+        <text x="560" y="99" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700">Candidate code</text>
+
+        <line id="a-edge-bot" x1="508" y1="264" x2="612" y2="264" stroke="var(--primary)" stroke-width="2.6" marker-end="url(#qArrActive)" class="edge-animated" />
+        <text x="560" y="251" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700">Float score only</text>
+
+        <line x1="269" y1="168" x2="269" y2="200" stroke="var(--fg-faint)" stroke-width="2" marker-end="url(#qArrMuted)" />
+        <line x1="851" y1="202" x2="851" y2="172" stroke="var(--fg-faint)" stroke-width="2" marker-end="url(#qArrMuted)" />
+      </svg>
+
+      <footer class="detail-card">
+        <div class="detail-top">
+          <div id="aTitle" class="detail-title"></div>
+          <span id="aBadge" class="detail-badge"></span>
+        </div>
+        <p id="aBody" class="detail-body"></p>
+      </footer>
+    </section>
+
+    <!-- =========================================================
+         SLIDE 3: LIVE EVOLUTION RESULTS (REAL NUMBERS)
+         ========================================================= -->
+    <section id="slide-2" class="slide-panel hidden">
+      <nav id="genPills" class="grid-4" aria-label="Factor generations"></nav>
+
+      <div class="grid-5">
+        <div class="kpi-tile">
+          <div class="kpi-label">Composite Score</div>
+          <div id="kpiScore" class="kpi-value val-blue"></div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">OOS Net Sharpe</div>
+          <div id="kpiSharpe" class="kpi-value"></div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">OOS IC (S1 / S2)</div>
+          <div id="kpiIc" class="kpi-value"></div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Persistence</div>
+          <div id="kpiPersist" class="kpi-value"></div>
+        </div>
+        <div class="kpi-tile">
+          <div class="kpi-label">Daily Turnover</div>
+          <div id="kpiTo" class="kpi-value"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-kicker kicker-blue">Real Backtest Score Climb (quant_factor_lab/evolve_demo.py)</div>
+          <svg viewBox="0 0 520 210" style="width:100%;height:auto;display:block;" role="img" aria-label="Composite score progression from gen0 to gen3">
+            <!-- Zero line -->
+            <line x1="48" y1="78" x2="496" y2="78" stroke="var(--border-strong)" stroke-dasharray="4 4" stroke-width="1.2" />
+            <text x="10" y="82" fill="var(--fg-faint)" font-size="11" font-family="monospace">0.0</text>
+            <text x="10" y="34" fill="var(--fg-faint)" font-size="11" font-family="monospace">+3.0</text>
+            <text x="4" y="184" fill="var(--fg-faint)" font-size="11" font-family="monospace">-15</text>
+
+            <!-- Bars -->
+            <g id="bar-0" class="svg-clickable">
+              <rect x="78" y="78" width="66" height="106" rx="6" fill="var(--red)" fill-opacity="0.72" />
+              <text x="111" y="200" text-anchor="middle" fill="var(--fg-muted)" font-size="12" font-family="monospace">gen0</text>
+              <text x="111" y="138" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">-14.32</text>
+            </g>
+            <g id="bar-1" class="svg-clickable">
+              <rect x="184" y="78" width="66" height="50" rx="6" fill="var(--amber)" fill-opacity="0.8" />
+              <text x="217" y="200" text-anchor="middle" fill="var(--fg-muted)" font-size="12" font-family="monospace">gen1</text>
+              <text x="217" y="109" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">-6.65</text>
+            </g>
+            <g id="bar-2" class="svg-clickable">
+              <rect x="290" y="54" width="66" height="24" rx="6" fill="var(--primary)" fill-opacity="0.85" />
+              <text x="323" y="200" text-anchor="middle" fill="var(--fg-muted)" font-size="12" font-family="monospace">gen2</text>
+              <text x="323" y="46" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700">+1.04</text>
+            </g>
+            <g id="bar-3" class="svg-clickable">
+              <rect x="396" y="30" width="66" height="48" rx="6" fill="var(--green)" fill-opacity="0.9" />
+              <text x="429" y="200" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700" font-family="monospace">gen3</text>
+              <text x="429" y="22" text-anchor="middle" fill="var(--green)" font-size="13" font-weight="700">+2.15</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker kicker-amber"># EVOLVE-BLOCK Code Snapshot</div>
+          <pre id="genCode" class="code-box"></pre>
+        </div>
+      </div>
+
+      <footer class="detail-card">
+        <div class="detail-top">
+          <div id="genTitle" class="detail-title"></div>
+          <span id="genBadge" class="detail-badge"></span>
+        </div>
+        <p id="genBody" class="detail-body"></p>
+      </footer>
+    </section>
+
+    <!-- =========================================================
+         SLIDE 4: ONSITE RUNBOOK & PRE-WORK
+         ========================================================= -->
+    <section id="slide-3" class="slide-panel hidden">
+      <div class="grid-4">
+        <div id="p-card-0" class="card card-clickable active">
+          <div class="card-kicker kicker-blue">00:00 – 00:30</div>
+          <div class="card-title">1. Align on the Judge</div>
+          <p class="card-body">Agree on the exact 3 metrics (OOS Sharpe, turnover cap, decay split) and confirm data-boundary rules.</p>
+        </div>
+        <div id="p-card-1" class="card card-clickable">
+          <div class="card-kicker kicker-blue">00:30 – 01:15</div>
+          <div class="card-title">2. Wire Local Backtest</div>
+          <p class="card-body">Swap synthetic data in market_data.py for the customer's public/anonymized CSV and run pytest.</p>
+        </div>
+        <div id="p-card-2" class="card card-clickable">
+          <div class="card-kicker kicker-green">01:15 – 02:15</div>
+          <div class="card-title">3. Run AlphaEvolve</div>
+          <p class="card-body">Launch live evolutionary search over # EVOLVE-BLOCK and inspect top mutations vs. baseline.</p>
+        </div>
+        <div id="p-card-3" class="card card-clickable">
+          <div class="card-kicker kicker-amber">02:15 – 03:00</div>
+          <div class="card-title">4. Harness Bake-Off</div>
+          <p class="card-body">Port one sample research workflow into Antigravity rules/skills with smart routing and compare cost.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-kicker kicker-green">Ask the Customer to Bring (Zero Proprietary IP Required — Click to Check Off)</div>
+        <ul id="prepList" class="check-list"></ul>
+      </div>
+
+      <footer class="detail-card">
+        <div class="detail-top">
+          <div id="pTitle" class="detail-title"></div>
+          <span id="pBadge" class="detail-badge"></span>
+        </div>
+        <p id="pBody" class="detail-body"></p>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const SLIDES = [
+        'Onsite Mission — Autonomous Alpha-Factor Discovery',
+        'IP-Safe Architecture — Local Backtest + Cloud Evolution',
+        'Live Evolution Results — Verified Backtest Metrics',
+        'Google Office Runbook & Customer Pre-Work'
+      ];
+
+      const MISSION_DETAILS = [
+        {
+          badge: 'Business Trigger',
+          title: 'Why Factor Longevity Is the Right Wedge',
+          body: 'A $1.5B index-enhanced fund wins by generating steady active return around a benchmark without excess turnover. Scoring directly for out-of-sample persistence shows we understand their real P&L driver.'
+        },
+        {
+          badge: '3-Hour Deliverable',
+          title: 'Working Code, Not Just Slides',
+          body: 'Both teams walk out of the Google office with a runnable Python repo (quant_factor_lab/) that takes any factor formula, verifies no-lookahead safety, and hill-climbs automatically.'
+        },
+        {
+          badge: 'Differentiation',
+          title: 'How This Beats a Standard Bedrock / Claude Code Pitch',
+          body: 'Instead of arguing over one-shot prompt quality, AlphaEvolve brings automated evolutionary search tied to a deterministic quant judge — plus Antigravity smart routing cuts token spend on routine coding.'
+        }
+      ];
+
+      const ARCH_DETAILS = [
+        {
+          badge: 'Developer Workflow',
+          title: '1. Antigravity Harness + Smart Routing',
+          body: 'Research prompts, coding standards, and custom tools stay inside local workspace rules and skills. Smart routing sends routine data cleanup to fast Gemini Flash and reserves flagship reasoning models for new factor math.'
+        },
+        {
+          badge: 'Zero Data Egress',
+          title: '2. Honest Local Judge (quant_factor_lab/evaluator.py)',
+          body: 'Slices history strictly up to day t (anti-lookahead), computes active index-enhanced weights, deducts 10 bps transaction cost on daily turnover, and measures signal persistence across Split 1 (days 140–229) and Split 2 (days 230–319).'
+        },
+        {
+          badge: 'Gemini Enterprise',
+          title: '3. AlphaEvolve Evolutionary Mutator',
+          body: 'Sees only the frozen interface contract and the code inside # EVOLVE-BLOCK. Proposes targeted mathematical rewrites without ever seeing customer price series, positions, or proprietary risk tables.'
+        },
+        {
+          badge: 'Automated Selection',
+          title: '4. Hill-Climbing Population Archive',
+          body: 'Stores every candidate program alongside its numeric score from submitProgramsEvaluations. Winners become parents for the next round; noisy or decaying signals are discarded.'
+        }
+      ];
+
+      const GENERATIONS = [
+        {
+          pill: 'gen0 · Raw 5d',
+          badge: 'Baseline Seed',
+          title: 'gen0: Naive 5-Day Raw Return Momentum',
+          score: '-14.32',
+          sharpe: '-12.54',
+          ic: '-0.133 (-0.12/-0.14)',
+          persist: '0.000',
+          turnover: '0.819',
+          good: false,
+          code: 'n = len(closes[-1])\nif len(closes) < 6:\n    return [0.0] * n\nreturn [closes[-1][i] / closes[-6][i] - 1.0 for i in range(n)]',
+          body: 'Deliberately weak starter formula. High-volatility stocks dominate raw returns, 1-day reversal whipsaws the portfolio, and 81.9% daily turnover destroys net return after transaction costs.'
+        },
+        {
+          pill: 'gen1 · Vol-Scaled',
+          badge: 'Mutation 1',
+          title: 'gen1: Volatility-Scaled 20-Day Momentum',
+          score: '-6.65',
+          sharpe: '-5.85',
+          ic: '-0.053 (-0.04/-0.06)',
+          persist: '0.000',
+          turnover: '0.404',
+          good: false,
+          code: 'for i in range(n):\n    ret20 = closes[-1][i] / closes[-21][i] - 1.0\n    daily = [closes[-k][i] / closes[-k-1][i] - 1.0 for k in range(1, 21)]\n    vol = math.sqrt(sum(r*r for r in daily) / 20) + 1e-6\n    out.append(ret20 / vol)',
+          body: 'Extending the window to 20 days and scaling by realized volatility cuts daily turnover in half (0.819 -> 0.404) and improves the score by +7.67 points, but sector drift and day-t reversal still hurt.'
+        },
+        {
+          pill: 'gen2 · Sector-Neutral',
+          badge: 'Mutation 2',
+          title: 'gen2: Sector-Neutral Trend Skipping 1-Day Reversal',
+          score: '+1.04',
+          sharpe: '+0.78',
+          ic: '+0.024 (+0.03/+0.01)',
+          persist: '0.427',
+          turnover: '0.430',
+          good: true,
+          code: 'ret = closes[-2][i] / closes[-22][i] - 1.0   # skip noisy t-1 bar\nraw.append(ret / vol)\n# Demean inside each sector for index-enhanced neutrality\nreturn [raw[i] - sec_mean[sectors[i]] for i in range(n)]',
+          body: 'Skipping the noisy latest bar and subtracting each sector mean flips Out-of-Sample IC positive (+0.0237) and Net Sharpe positive (+0.78) across both out-of-sample halves.'
+        },
+        {
+          pill: 'gen3 · Smoothed Winner',
+          badge: 'Winning Factor',
+          title: 'gen3: EMA-Smoothed Multi-Horizon Sector-Neutral Alpha',
+          score: '+2.15',
+          sharpe: '+1.43',
+          ic: '+0.023 (+0.03/+0.02)',
+          persist: '0.543',
+          turnover: '0.189',
+          good: true,
+          code: '# Blend 12d + 24d vol-scaled trends with 4-bar decay (0.72**lag)\nfor lag in range(4):\n    r_short = closes[t-1][i] / closes[t-13][i] - 1.0\n    r_long  = closes[t-1][i] / closes[t-25][i] - 1.0\n    snap.append((0.45 * r_short + 0.55 * r_long) / vol)\n    accum[i] += (0.72 ** lag) * (snap[i] - sec_mean[sectors[i]])',
+          body: 'Winner! Exponentially smoothing a 12d+24d blend cuts daily turnover by 56% (0.430 -> 0.189), boosts persistence to 0.543, and nearly doubles OOS Net Sharpe (+0.78 -> +1.43). Runs in milliseconds with zero runtime LLM cost.'
+        }
+      ];
+
+      const PLAN_DETAILS = [
+        {
+          badge: '30 mins',
+          title: 'Phase 1 — Define "Good" as 3 Numbers',
+          body: 'Agree on the exact target metrics (such as OOS Net Sharpe, daily turnover cap, and split-to-split persistence) and walk through the anti-lookahead unit test.'
+        },
+        {
+          badge: '45 mins',
+          title: 'Phase 2 — Swap In Customer Sample Data',
+          body: 'Plug their anonymized or public historical CSV into market_data.py, run evaluator.py locally, and verify baseline metrics on their own laptop or isolated VPC.'
+        },
+        {
+          badge: '60 mins',
+          title: 'Phase 3 — Run Live AlphaEvolve Search',
+          body: 'Connect evaluator.py to Gemini Enterprise AlphaEvolve, watch candidate factors evolve live, and inspect the winning diffs and OOS persistence scores.'
+        },
+        {
+          badge: '45 mins',
+          title: 'Phase 4 — Antigravity Harness & Smart-Routing Benchmark',
+          body: 'Port one non-secret quant research workflow into Antigravity skills/rules and compare speed, quality, and token cost across Flash + Flagship routing against their current Bedrock setup.'
+        }
+      ];
+
+      const PREP_ITEMS = [
+        'Small slice of public, historical, or anonymized OHLCV data (no live feeds or proprietary datasets).',
+        'One textbook or toy baseline factor script in Python (10–30 lines) to wrap in # EVOLVE-BLOCK.',
+        'Top 2–3 quantitative scoring metrics (e.g., OOS Sharpe/IC, turnover penalty, out-of-sample decay).',
+        'One generic research coding prompt currently used in Claude Code or Codex (no proprietary prompting IP).',
+        'Top two security and IP rules (e.g., local-only backtest, zero data retention) to validate live.'
+      ];
+
+      const slideEls = [0, 1, 2, 3].map(function (i) { return document.getElementById('slide-' + i); });
+      const tabBtns = Array.from(document.querySelectorAll('[data-slide]'));
+      const progressFill = document.getElementById('progressFill');
+      const slideTitle = document.getElementById('slideTitle');
+      const slideNum = document.getElementById('slideNum');
+      const topHint = document.getElementById('topHint');
+      const stepControls = document.getElementById('stepControls');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnPlay = document.getElementById('btnPlay');
+      const btnNext = document.getElementById('btnNext');
+      const btnTheme = document.getElementById('btnTheme');
+
+      let activeSlide = 0;
+      let missionIdx = 0;
+      let archIdx = 1;
+      let genIdx = 3;
+      let planIdx = 0;
+      let timer = null;
+
+      function stopPlay() {
+        if (timer !== null) {
+          clearInterval(timer);
+          timer = null;
+          btnPlay.textContent = 'Auto-play';
+        }
+      }
+
+      function togglePlay() {
+        if (timer !== null) {
+          stopPlay();
+        } else if (activeSlide === 2) {
+          btnPlay.textContent = 'Pause';
+          renderGen(genIdx + 1);
+          timer = setInterval(function () { renderGen(genIdx + 1); }, 2600);
+        }
+      }
+
+      function showSlide(idx) {
+        stopPlay();
+        activeSlide = Math.max(0, Math.min(slideEls.length - 1, idx));
+        slideEls.forEach(function (el, i) { el.classList.toggle('hidden', i !== activeSlide); });
+        tabBtns.forEach(function (b, i) { b.classList.toggle('active', i === activeSlide); });
+        slideTitle.textContent = SLIDES[activeSlide];
+        slideNum.textContent = String(activeSlide + 1).padStart(2, '0');
+        progressFill.style.width = ((activeSlide + 1) / slideEls.length * 100) + '%';
+
+        const isResults = activeSlide === 2;
+        stepControls.classList.toggle('hidden', !isResults);
+        topHint.classList.toggle('hidden', isResults);
+        if (activeSlide === 0) topHint.textContent = 'Click any card to inspect';
+        if (activeSlide === 1) topHint.textContent = 'Click any architecture box to inspect';
+        if (activeSlide === 3) topHint.textContent = 'Click agenda blocks or check off pre-work';
+      }
+
+      function renderMission(idx) {
+        missionIdx = (idx + MISSION_DETAILS.length) % MISSION_DETAILS.length;
+        const d = MISSION_DETAILS[missionIdx];
+        document.getElementById('mTitle').textContent = d.title;
+        document.getElementById('mBadge').textContent = d.badge;
+        document.getElementById('mBody').textContent = d.body;
+        for (let i = 0; i < 3; i++) {
+          document.getElementById('m-card-' + i).classList.toggle('active', i === missionIdx);
+        }
+      }
+
+      function renderArch(idx) {
+        archIdx = (idx + ARCH_DETAILS.length) % ARCH_DETAILS.length;
+        const d = ARCH_DETAILS[archIdx];
+        document.getElementById('aTitle').textContent = d.title;
+        document.getElementById('aBadge').textContent = d.badge;
+        document.getElementById('aBody').textContent = d.body;
+        for (let i = 0; i < 4; i++) {
+          const g = document.getElementById('a-node-' + i);
+          const rect = g.querySelector('.box-rect');
+          const on = i === archIdx;
+          g.style.opacity = on ? '1' : '0.68';
+          rect.setAttribute('stroke', on ? 'var(--primary)' : 'var(--border-strong)');
+          rect.setAttribute('stroke-width', on ? '2.8' : '1.8');
+        }
+      }
+
+      const genPills = document.getElementById('genPills');
+      GENERATIONS.forEach(function (g, i) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pill-btn';
+        b.textContent = g.pill;
+        b.addEventListener('click', function () { stopPlay(); renderGen(i); });
+        genPills.appendChild(b);
+      });
+
+      function renderGen(idx) {
+        genIdx = (idx + GENERATIONS.length) % GENERATIONS.length;
+        const g = GENERATIONS[genIdx];
+        document.getElementById('kpiScore').textContent = g.score;
+        document.getElementById('kpiScore').className = 'kpi-value ' + (g.good ? 'val-good' : 'val-bad');
+        document.getElementById('kpiSharpe').textContent = g.sharpe;
+        document.getElementById('kpiSharpe').className = 'kpi-value ' + (g.good ? 'val-good' : 'val-bad');
+        document.getElementById('kpiIc').textContent = g.ic;
+        document.getElementById('kpiPersist').textContent = g.persist;
+        document.getElementById('kpiTo').textContent = g.turnover;
+        document.getElementById('genCode').textContent = g.code;
+        document.getElementById('genTitle').textContent = g.title;
+        document.getElementById('genBadge').textContent = g.badge;
+        document.getElementById('genBody').textContent = g.body;
+
+        Array.from(genPills.children).forEach(function (p, i) { p.classList.toggle('active', i === genIdx); });
+        for (let i = 0; i < 4; i++) {
+          const bar = document.getElementById('bar-' + i);
+          bar.style.opacity = i === genIdx ? '1' : '0.4';
+        }
+      }
+
+      function renderPlan(idx) {
+        planIdx = (idx + PLAN_DETAILS.length) % PLAN_DETAILS.length;
+        const p = PLAN_DETAILS[planIdx];
+        document.getElementById('pTitle').textContent = p.title;
+        document.getElementById('pBadge').textContent = p.badge;
+        document.getElementById('pBody').textContent = p.body;
+        for (let i = 0; i < 4; i++) {
+          document.getElementById('p-card-' + i).classList.toggle('active', i === planIdx);
+        }
+      }
+
+      // Build interactive checklist safely
+      const prepList = document.getElementById('prepList');
+      PREP_ITEMS.forEach(function (txt) {
+        const li = document.createElement('li');
+        li.className = 'check-item';
+        const box = document.createElement('span');
+        box.className = 'check-box';
+        const label = document.createElement('span');
+        label.textContent = txt;
+        li.appendChild(box);
+        li.appendChild(label);
+        li.addEventListener('click', function () {
+          const on = li.classList.toggle('checked');
+          box.textContent = on ? '✓' : '';
+        });
+        prepList.appendChild(li);
+      });
+
+      // Wire clicks
+      for (let i = 0; i < 3; i++) {
+        document.getElementById('m-card-' + i).addEventListener('click', function () { renderMission(i); });
+      }
+      for (let i = 0; i < 4; i++) {
+        document.getElementById('a-node-' + i).addEventListener('click', function () { renderArch(i); });
+        document.getElementById('bar-' + i).addEventListener('click', function () { stopPlay(); renderGen(i); });
+        document.getElementById('p-card-' + i).addEventListener('click', function () { renderPlan(i); });
+      }
+
+      tabBtns.forEach(function (b) {
+        b.addEventListener('click', function () { showSlide(parseInt(b.getAttribute('data-slide'), 10)); });
+      });
+
+      btnPrev.addEventListener('click', function () { stopPlay(); renderGen(genIdx - 1); });
+      btnNext.addEventListener('click', function () { stopPlay(); renderGen(genIdx + 1); });
+      btnPlay.addEventListener('click', togglePlay);
+
+      btnTheme.addEventListener('click', function () {
+        const root = document.documentElement;
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        btnTheme.textContent = next === 'dark' ? 'Light' : 'Dark';
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'PageDown') {
+          e.preventDefault();
+          showSlide(activeSlide + 1);
+        } else if (e.key === 'PageUp') {
+          e.preventDefault();
+          showSlide(activeSlide - 1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (activeSlide === 2 && genIdx < GENERATIONS.length - 1) {
+            stopPlay();
+            renderGen(genIdx + 1);
+          } else {
+            showSlide(activeSlide + 1);
+          }
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (activeSlide === 2 && genIdx > 0) {
+            stopPlay();
+            renderGen(genIdx - 1);
+          } else {
+            showSlide(activeSlide - 1);
+          }
+        } else if (e.key === ' ' && activeSlide === 2) {
+          e.preventDefault();
+          togglePlay();
+        }
+      });
+
+      renderMission(0);
+      renderArch(1);
+      renderGen(0);
+      renderPlan(0);
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>

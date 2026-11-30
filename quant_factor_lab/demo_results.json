@@ -1,0 +1,66 @@
+[
+  {
+    "id": "gen0",
+    "title": "Baseline: raw 5-day momentum",
+    "score": -14.3224,
+    "metrics": {
+      "score": -14.3224,
+      "oos_sharpe": -12.54,
+      "oos_ic": -0.1333,
+      "ic_split1": -0.1225,
+      "ic_split2": -0.144,
+      "persistence": 0.0,
+      "daily_turnover": 0.819
+    },
+    "summary": "score=-14.3224 | OOS Sharpe=-12.54 | OOS IC=-0.1333 (S1=-0.1225, S2=-0.144) | Persistence=0.0 | Turnover=0.819",
+    "block": "n = len(closes[-1])\nif len(closes) < 6:\n    return [0.0] * n\nreturn [closes[-1][i] / closes[-6][i] - 1.0 for i in range(n)]"
+  },
+  {
+    "id": "gen1",
+    "title": "Volatility-scaled 20-day momentum",
+    "score": -6.6497,
+    "metrics": {
+      "score": -6.6497,
+      "oos_sharpe": -5.85,
+      "oos_ic": -0.0531,
+      "ic_split1": -0.0438,
+      "ic_split2": -0.0625,
+      "persistence": 0.0,
+      "daily_turnover": 0.404
+    },
+    "summary": "score=-6.6497 | OOS Sharpe=-5.85 | OOS IC=-0.0531 (S1=-0.0438, S2=-0.0625) | Persistence=0.0 | Turnover=0.404",
+    "block": "n = len(closes[-1])\nif len(closes) < 22:\n    return [0.0] * n\nout = []\nfor i in range(n):\n    ret20 = closes[-1][i] / closes[-21][i] - 1.0\n    daily = [closes[-k][i] / closes[-k - 1][i] - 1.0 for k in range(1, 21)]\n    vol = math.sqrt(sum(r * r for r in daily) / len(daily)) + 1e-6\n    out.append(ret20 / vol)\nreturn out"
+  },
+  {
+    "id": "gen2",
+    "title": "Sector-neutral trend skipping 1-day reversal",
+    "score": 1.0438,
+    "metrics": {
+      "score": 1.0438,
+      "oos_sharpe": 0.78,
+      "oos_ic": 0.0237,
+      "ic_split1": 0.0332,
+      "ic_split2": 0.0142,
+      "persistence": 0.427,
+      "daily_turnover": 0.43
+    },
+    "summary": "score=1.0438 | OOS Sharpe=0.78 | OOS IC=0.0237 (S1=0.0332, S2=0.0142) | Persistence=0.427 | Turnover=0.43",
+    "block": "n = len(closes[-1])\nif len(closes) < 24:\n    return [0.0] * n\nraw = []\nfor i in range(n):\n    ret = closes[-2][i] / closes[-22][i] - 1.0\n    daily = [closes[-k][i] / closes[-k - 1][i] - 1.0 for k in range(1, 21)]\n    vol = math.sqrt(sum(r * r for r in daily) / len(daily)) + 1e-6\n    raw.append(ret / vol)\nsec_sums, sec_cnts = {}, {}\nfor i, s in enumerate(sectors):\n    sec_sums[s] = sec_sums.get(s, 0.0) + raw[i]\n    sec_cnts[s] = sec_cnts.get(s, 0) + 1\nreturn [raw[i] - sec_sums[sectors[i]] / sec_cnts[sectors[i]] for i in range(n)]"
+  },
+  {
+    "id": "gen3",
+    "title": "EMA-smoothed multi-horizon sector-neutral alpha",
+    "score": 2.1548,
+    "metrics": {
+      "score": 2.1548,
+      "oos_sharpe": 1.43,
+      "oos_ic": 0.0227,
+      "ic_split1": 0.0294,
+      "ic_split2": 0.016,
+      "persistence": 0.543,
+      "daily_turnover": 0.189
+    },
+    "summary": "score=2.1548 | OOS Sharpe=1.43 | OOS IC=0.0227 (S1=0.0294, S2=0.016) | Persistence=0.543 | Turnover=0.189",
+    "block": "n = len(closes[-1])\nif len(closes) < 32:\n    return [0.0] * n\n# Blend 12d + 24d vol-scaled trends with 4-bar decay to cut turnover\naccum = [0.0] * n\nfor lag in range(4):\n    t = len(closes) - 1 - lag\n    snap = []\n    for i in range(n):\n        r_short = closes[t - 1][i] / closes[t - 13][i] - 1.0\n        r_long = closes[t - 1][i] / closes[t - 25][i] - 1.0\n        daily = [closes[t - k][i] / closes[t - k - 1][i] - 1.0 for k in range(1, 21)]\n        vol = math.sqrt(sum(r * r for r in daily) / len(daily)) + 1e-6\n        snap.append((0.45 * r_short + 0.55 * r_long) / vol)\n    sec_sums, sec_cnts = {}, {}\n    for i, s in enumerate(sectors):\n        sec_sums[s] = sec_sums.get(s, 0.0) + snap[i]\n        sec_cnts[s] = sec_cnts.get(s, 0) + 1\n    w = 0.72 ** lag\n    for i in range(n):\n        accum[i] += w * (snap[i] - sec_sums[sectors[i]] / sec_cnts[sectors[i]])\nreturn accum"
+  }
+]
