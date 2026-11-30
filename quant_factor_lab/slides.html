@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,8 +7,37 @@
   <title>Autonomous Alpha Factor Discovery — Google Office Onsite</title>
   <style>
     :root,
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --card-bg: #ffffff;
+      --surface: #f8f9fa;
+      --surface-inner: #ffffff;
+      --surface-subtle: #f8f9fa;
+      --border: #dadce0;
+      --border-strong: #bdc1c6;
+      --fg: #202124;
+      --fg-muted: #5f6368;
+      --fg-faint: #80868b;
+      --primary: #1a73e8;
+      --primary-hover: #1557b0;
+      --primary-fg: #ffffff;
+      --primary-tint: #e8f0fe;
+      --primary-glow: rgba(26, 115, 232, 0.18);
+      --amber: #e37400;
+      --green: #1e8e3e;
+      --green-tint: #e6f4ea;
+      --red: #d93025;
+      --g-blue: #4285f4;
+      --g-red: #ea4335;
+      --g-yellow: #fbbc04;
+      --g-green: #34a853;
+      --shadow-sm: 0 1px 2px rgba(60, 64, 67, 0.12), 0 1px 3px 1px rgba(60, 64, 67, 0.06);
+      --shadow-active: 0 2px 6px rgba(26, 115, 232, 0.18), 0 1px 2px rgba(60, 64, 67, 0.08);
+    }
+
     [data-theme="dark"] {
       --bg: #0b0d12;
+      --card-bg: #14171f;
       --surface: #14171f;
       --surface-inner: #0d1016;
       --surface-subtle: rgba(20, 23, 31, 0.58);
@@ -17,32 +46,21 @@
       --fg: #f3f4f6;
       --fg-muted: #9ca3af;
       --fg-faint: #6b7280;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --primary-fg: #ffffff;
-      --primary-glow: rgba(59, 130, 246, 0.25);
-      --amber: #f59e0b;
-      --green: #10b981;
-      --red: #ef4444;
-    }
-
-    [data-theme="light"] {
-      --bg: #ffffff;
-      --surface: #f8f9fa;
-      --surface-inner: #ffffff;
-      --surface-subtle: rgba(241, 243, 244, 0.85);
-      --border: #dadce0;
-      --border-strong: #bdc1c6;
-      --fg: #202124;
-      --fg-muted: #5f6368;
-      --fg-faint: #6b7075;
-      --primary: #1967d2;
-      --primary-hover: #174ea6;
-      --primary-fg: #ffffff;
-      --primary-glow: rgba(25, 103, 210, 0.2);
-      --amber: #d97706;
-      --green: #059669;
-      --red: #dc2626;
+      --primary: #8ab4f8;
+      --primary-hover: #669df6;
+      --primary-fg: #202124;
+      --primary-tint: rgba(138, 180, 248, 0.14);
+      --primary-glow: rgba(138, 180, 248, 0.25);
+      --amber: #fdd663;
+      --green: #81c995;
+      --green-tint: rgba(129, 201, 149, 0.12);
+      --red: #f28b82;
+      --g-blue: #4285f4;
+      --g-red: #ea4335;
+      --g-yellow: #fbbc04;
+      --g-green: #34a853;
+      --shadow-sm: none;
+      --shadow-active: 0 4px 18px var(--primary-glow);
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -50,15 +68,19 @@
     body {
       background: var(--bg);
       color: var(--fg);
-      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Google Sans', 'Product Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
     }
 
-    .progress-track { height: 3px; width: 100%; background: var(--border); }
-    .progress-fill { height: 100%; background: var(--primary); box-shadow: 0 0 12px var(--primary-glow); transition: width 240ms ease; }
+    .progress-track { height: 4px; width: 100%; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--g-blue) 0%, var(--g-red) 35%, var(--g-yellow) 68%, var(--g-green) 100%);
+      transition: width 240ms ease;
+    }
 
     .shell {
       flex: 1 1 auto;
@@ -81,10 +103,14 @@
       border-bottom: 1px solid var(--border);
     }
 
+    .brand-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .g-dots { display: inline-flex; align-items: center; gap: 5px; padding-right: 4px; }
+    .g-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
     .segmented {
       display: inline-flex;
       padding: 3px;
-      border-radius: 9px;
+      border-radius: 999px;
       background: var(--surface);
       border: 1px solid var(--border);
       gap: 3px;
@@ -99,13 +125,13 @@
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
       cursor: pointer;
       transition: all 150ms ease;
     }
 
-    .tab-btn:hover { color: var(--fg); }
+    .tab-btn:hover { color: var(--fg); background: var(--primary-tint); }
     .tab-btn.active { background: var(--primary); color: var(--primary-fg); }
 
     .right-controls { display: flex; align-items: center; gap: 8px; }
@@ -115,19 +141,19 @@
     .btn {
       appearance: none;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--card-bg);
       color: var(--fg);
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
       cursor: pointer;
       transition: all 150ms ease;
     }
-    .btn:hover { border-color: var(--primary); }
+    .btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-tint); }
     .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); min-width: 86px; }
-    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:hover { background: var(--primary-hover); color: var(--primary-fg); }
 
     .hidden { display: none !important; }
 
@@ -152,7 +178,7 @@
     /* Slide 1 cards */
     .hero-banner {
       background: var(--surface);
-      border: 1px solid var(--border-strong);
+      border: 1px solid var(--border);
       border-left: 4px solid var(--primary);
       border-radius: 12px;
       padding: 16px 20px;
@@ -178,19 +204,20 @@
     .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 
     .card {
-      background: var(--surface);
+      background: var(--card-bg);
       border: 1px solid var(--border);
-      border-radius: 11px;
+      border-radius: 12px;
       padding: 15px 17px;
       display: flex;
       flex-direction: column;
       gap: 7px;
-      transition: border-color 150ms ease, transform 150ms ease;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
     }
 
     .card-clickable { cursor: pointer; }
-    .card-clickable:hover { border-color: var(--border-strong); }
-    .card-clickable.active { border-color: var(--primary); box-shadow: 0 4px 18px var(--primary-glow); }
+    .card-clickable:hover { border-color: var(--primary); }
+    .card-clickable.active { border-color: var(--primary); box-shadow: var(--shadow-active); }
 
     .card-kicker {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -211,10 +238,10 @@
     /* Pills */
     .pill-btn {
       appearance: none;
-      padding: 8px 10px;
-      border-radius: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--card-bg);
       color: var(--fg-muted);
       font-family: inherit;
       font-size: 13px;
@@ -223,8 +250,8 @@
       cursor: pointer;
       transition: all 150ms ease;
     }
-    .pill-btn:hover { color: var(--fg); border-color: var(--border-strong); }
-    .pill-btn.active { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); box-shadow: 0 4px 14px var(--primary-glow); }
+    .pill-btn:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-tint); }
+    .pill-btn.active { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); box-shadow: var(--shadow-active); }
 
     /* SVG */
     .diagram-svg { width: 100%; height: auto; max-height: 58vh; display: block; }
@@ -234,10 +261,11 @@
 
     /* KPI Tiles (Slide 3) */
     .kpi-tile {
-      background: var(--surface);
+      background: var(--card-bg);
       border: 1px solid var(--border);
-      border-radius: 9px;
+      border-radius: 10px;
       padding: 11px 14px;
+      box-shadow: var(--shadow-sm);
     }
     .kpi-label {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -258,7 +286,7 @@
     .val-blue { color: var(--primary); }
 
     .code-box {
-      background: var(--surface-inner);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 13px 15px;
@@ -278,7 +306,7 @@
       gap: 10px;
       padding: 9px 12px;
       border-radius: 8px;
-      background: var(--surface-inner);
+      background: var(--surface);
       border: 1px solid var(--border);
       font-size: 13.5px;
       line-height: 1.45;
@@ -290,6 +318,7 @@
       height: 18px;
       border-radius: 5px;
       border: 1.5px solid var(--border-strong);
+      background: var(--card-bg);
       flex: none;
       margin-top: 2px;
       display: inline-flex;
@@ -300,13 +329,13 @@
       color: var(--primary-fg);
     }
     .check-item.checked .check-box { background: var(--green); border-color: var(--green); }
-    .check-item.checked { border-color: var(--green); color: var(--fg); }
+    .check-item.checked { border-color: var(--green); background: var(--green-tint); color: var(--fg); }
 
     /* Detail Card */
     .detail-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 13px 18px;
       display: flex;
       flex-direction: column;
@@ -318,11 +347,11 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
       font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 5px;
-      background: var(--surface-inner);
-      border: 1px solid var(--border-strong);
-      color: var(--fg-muted);
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--primary-tint);
+      border: 1px solid var(--border);
+      color: var(--primary);
     }
     .detail-body { font-size: 14px; line-height: 1.5; color: var(--fg-muted); }
 
@@ -341,11 +370,19 @@
 
   <main class="shell">
     <header class="top-bar">
-      <div class="segmented" role="tablist" aria-label="Onsite slides">
-        <button type="button" class="tab-btn active" data-slide="0">1. Mission</button>
-        <button type="button" class="tab-btn" data-slide="1">2. Architecture</button>
-        <button type="button" class="tab-btn" data-slide="2">3. Live Results</button>
-        <button type="button" class="tab-btn" data-slide="3">4. Onsite Plan</button>
+      <div class="brand-nav">
+        <span class="g-dots" aria-hidden="true">
+          <span class="g-dot" style="background: var(--g-blue);"></span>
+          <span class="g-dot" style="background: var(--g-red);"></span>
+          <span class="g-dot" style="background: var(--g-yellow);"></span>
+          <span class="g-dot" style="background: var(--g-green);"></span>
+        </span>
+        <div class="segmented" role="tablist" aria-label="Onsite slides">
+          <button type="button" class="tab-btn active" data-slide="0">1. Mission</button>
+          <button type="button" class="tab-btn" data-slide="1">2. Architecture</button>
+          <button type="button" class="tab-btn" data-slide="2">3. Live Results</button>
+          <button type="button" class="tab-btn" data-slide="3">4. Onsite Plan</button>
+        </div>
       </div>
 
       <div class="right-controls">
@@ -355,7 +392,7 @@
           <button id="btnPlay" type="button" class="btn btn-primary">Auto-play</button>
           <button id="btnNext" type="button" class="btn">Next</button>
         </div>
-        <button id="btnTheme" type="button" class="btn">Light</button>
+        <button id="btnTheme" type="button" class="btn">Dark</button>
       </div>
     </header>
 
@@ -428,7 +465,7 @@
 
         <!-- Node 0: Antigravity Harness -->
         <g id="a-node-0" class="svg-clickable">
-          <rect class="box-rect" x="36" y="56" width="466" height="110" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+          <rect class="box-rect" x="36" y="56" width="466" height="110" rx="12" fill="var(--card-bg)" stroke="var(--border-strong)" stroke-width="1.8" />
           <text x="56" y="88" fill="var(--fg)" font-size="16.5" font-weight="700">1. Antigravity Harness + Smart Routing</text>
           <text x="56" y="114" fill="var(--fg-muted)" font-size="13.5">Holds proprietary research rules &amp; skills locally.</text>
           <text x="56" y="137" fill="var(--amber)" font-size="13">Flash: data/test plumbing &middot; Flagship: quant math hypotheses</text>
@@ -436,7 +473,7 @@
 
         <!-- Node 1: Local Evaluator -->
         <g id="a-node-1" class="svg-clickable">
-          <rect class="box-rect" x="36" y="206" width="466" height="114" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+          <rect class="box-rect" x="36" y="206" width="466" height="114" rx="12" fill="var(--card-bg)" stroke="var(--border-strong)" stroke-width="1.8" />
           <text x="56" y="238" fill="var(--fg)" font-size="16.5" font-weight="700">2. Honest Local Judge (evaluator.py)</text>
           <text x="56" y="264" fill="var(--fg-muted)" font-size="13.5">Strict no-lookahead daily simulation on fund's universe.</text>
           <text x="56" y="287" fill="var(--green)" font-size="13">Scores: OOS Net Sharpe &middot; OOS IC &middot; Persistence &middot; Turnover</text>
@@ -444,7 +481,7 @@
 
         <!-- Node 2: AlphaEvolve Engine -->
         <g id="a-node-2" class="svg-clickable">
-          <rect class="box-rect" x="618" y="56" width="466" height="110" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+          <rect class="box-rect" x="618" y="56" width="466" height="110" rx="12" fill="var(--card-bg)" stroke="var(--border-strong)" stroke-width="1.8" />
           <text x="638" y="88" fill="var(--fg)" font-size="16.5" font-weight="700">3. AlphaEvolve Evolutionary Mutator</text>
           <text x="638" y="114" fill="var(--fg-muted)" font-size="13.5">Rewrites ONLY code inside # EVOLVE-BLOCK markers.</text>
           <text x="638" y="137" fill="var(--primary)" font-size="13">Tests volatility scaling, sector neutrality &amp; horizon smoothing</text>
@@ -452,7 +489,7 @@
 
         <!-- Node 3: Survivor Archive -->
         <g id="a-node-3" class="svg-clickable">
-          <rect class="box-rect" x="618" y="206" width="466" height="114" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+          <rect class="box-rect" x="618" y="206" width="466" height="114" rx="12" fill="var(--card-bg)" stroke="var(--border-strong)" stroke-width="1.8" />
           <text x="638" y="238" fill="var(--fg)" font-size="16.5" font-weight="700">4. Hill-Climbing Population Archive</text>
           <text x="638" y="264" fill="var(--fg-muted)" font-size="13.5">Ranks programs solely by your submitted float score.</text>
           <text x="638" y="287" fill="var(--primary)" font-size="13">Keeps durable winners &middot; drops overfit / high-churn signals</text>
@@ -519,22 +556,22 @@
 
             <!-- Bars -->
             <g id="bar-0" class="svg-clickable">
-              <rect x="78" y="78" width="66" height="106" rx="6" fill="var(--red)" fill-opacity="0.72" />
+              <rect x="78" y="78" width="66" height="106" rx="6" fill="var(--red)" fill-opacity="0.9" />
               <text x="111" y="200" text-anchor="middle" fill="var(--fg-muted)" font-size="12" font-family="monospace">gen0</text>
               <text x="111" y="138" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">-14.32</text>
             </g>
             <g id="bar-1" class="svg-clickable">
-              <rect x="184" y="78" width="66" height="50" rx="6" fill="var(--amber)" fill-opacity="0.8" />
+              <rect x="184" y="78" width="66" height="50" rx="6" fill="var(--amber)" fill-opacity="0.92" />
               <text x="217" y="200" text-anchor="middle" fill="var(--fg-muted)" font-size="12" font-family="monospace">gen1</text>
               <text x="217" y="109" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">-6.65</text>
             </g>
             <g id="bar-2" class="svg-clickable">
-              <rect x="290" y="54" width="66" height="24" rx="6" fill="var(--primary)" fill-opacity="0.85" />
+              <rect x="290" y="54" width="66" height="24" rx="6" fill="var(--primary)" fill-opacity="0.92" />
               <text x="323" y="200" text-anchor="middle" fill="var(--fg-muted)" font-size="12" font-family="monospace">gen2</text>
               <text x="323" y="46" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700">+1.04</text>
             </g>
             <g id="bar-3" class="svg-clickable">
-              <rect x="396" y="30" width="66" height="48" rx="6" fill="var(--green)" fill-opacity="0.9" />
+              <rect x="396" y="30" width="66" height="48" rx="6" fill="var(--green)" fill-opacity="0.92" />
               <text x="429" y="200" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700" font-family="monospace">gen3</text>
               <text x="429" y="22" text-anchor="middle" fill="var(--green)" font-size="13" font-weight="700">+2.15</text>
             </g>

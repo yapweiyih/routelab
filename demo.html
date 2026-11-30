@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,8 +7,36 @@
   <title>Antigravity &amp; AlphaEvolve — Interactive Slides</title>
   <style>
     :root,
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --card-bg: #ffffff;
+      --surface: #f8f9fa;
+      --surface-inner: #ffffff;
+      --surface-subtle: #f8f9fa;
+      --border: #dadce0;
+      --border-strong: #bdc1c6;
+      --fg: #202124;
+      --fg-muted: #5f6368;
+      --fg-faint: #80868b;
+      --primary: #1a73e8;
+      --primary-hover: #1557b0;
+      --primary-fg: #ffffff;
+      --primary-tint: #e8f0fe;
+      --primary-glow: rgba(26, 115, 232, 0.18);
+      --amber: #e37400;
+      --green: #1e8e3e;
+      --red: #d93025;
+      --g-blue: #4285f4;
+      --g-red: #ea4335;
+      --g-yellow: #fbbc04;
+      --g-green: #34a853;
+      --shadow-sm: 0 1px 2px rgba(60, 64, 67, 0.12), 0 1px 3px 1px rgba(60, 64, 67, 0.06);
+      --shadow-active: 0 2px 6px rgba(26, 115, 232, 0.18), 0 1px 2px rgba(60, 64, 67, 0.08);
+    }
+
     [data-theme="dark"] {
       --bg: #0b0d12;
+      --card-bg: #14171f;
       --surface: #14171f;
       --surface-inner: #0d1016;
       --surface-subtle: rgba(20, 23, 31, 0.55);
@@ -17,32 +45,20 @@
       --fg: #f3f4f6;
       --fg-muted: #9ca3af;
       --fg-faint: #6b7280;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --primary-fg: #ffffff;
-      --primary-glow: rgba(59, 130, 246, 0.25);
-      --amber: #f59e0b;
-      --green: #10b981;
-      --red: #ef4444;
-    }
-
-    [data-theme="light"] {
-      --bg: #ffffff;
-      --surface: #f8f9fa;
-      --surface-inner: #ffffff;
-      --surface-subtle: rgba(241, 243, 244, 0.8);
-      --border: #dadce0;
-      --border-strong: #bdc1c6;
-      --fg: #202124;
-      --fg-muted: #5f6368;
-      --fg-faint: #6b7075;
-      --primary: #1967d2;
-      --primary-hover: #174ea6;
-      --primary-fg: #ffffff;
-      --primary-glow: rgba(25, 103, 210, 0.2);
-      --amber: #d97706;
-      --green: #059669;
-      --red: #dc2626;
+      --primary: #8ab4f8;
+      --primary-hover: #669df6;
+      --primary-fg: #202124;
+      --primary-tint: rgba(138, 180, 248, 0.14);
+      --primary-glow: rgba(138, 180, 248, 0.25);
+      --amber: #fdd663;
+      --green: #81c995;
+      --red: #f28b82;
+      --g-blue: #4285f4;
+      --g-red: #ea4335;
+      --g-yellow: #fbbc04;
+      --g-green: #34a853;
+      --shadow-sm: none;
+      --shadow-active: 0 4px 14px var(--primary-glow);
     }
 
     * {
@@ -54,7 +70,7 @@
     body {
       background: var(--bg);
       color: var(--fg);
-      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Google Sans', 'Product Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
       min-height: 100vh;
       display: flex;
@@ -62,15 +78,15 @@
     }
 
     .progress-track {
-      height: 3px;
+      height: 4px;
       width: 100%;
-      background: var(--border);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
     }
 
     .progress-fill {
       height: 100%;
-      background: var(--primary);
-      box-shadow: 0 0 12px var(--primary-glow);
+      background: linear-gradient(90deg, var(--g-blue) 0%, var(--g-red) 35%, var(--g-yellow) 68%, var(--g-green) 100%);
       transition: width 240ms ease;
     }
 
@@ -103,10 +119,13 @@
       gap: 12px;
     }
 
+    .g-dots { display: inline-flex; align-items: center; gap: 5px; padding-right: 4px; }
+    .g-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
     .segmented {
       display: inline-flex;
       padding: 3px;
-      border-radius: 9px;
+      border-radius: 999px;
       background: var(--surface);
       border: 1px solid var(--border);
       gap: 3px;
@@ -120,14 +139,15 @@
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
-      padding: 6px 13px;
-      border-radius: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
       cursor: pointer;
       transition: background-color 150ms ease, color 150ms ease;
     }
 
     .tab-btn:hover {
       color: var(--fg);
+      background: var(--primary-tint);
     }
 
     .tab-btn.active {
@@ -156,19 +176,21 @@
     .btn {
       appearance: none;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--card-bg);
       color: var(--fg);
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
       cursor: pointer;
       transition: all 150ms ease;
     }
 
     .btn:hover {
       border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-tint);
     }
 
     .btn-primary {
@@ -180,6 +202,7 @@
 
     .btn-primary:hover {
       background: var(--primary-hover);
+      color: var(--primary-fg);
     }
 
     .hidden {
@@ -235,10 +258,10 @@
 
     .pill-btn {
       appearance: none;
-      padding: 7px 10px;
-      border-radius: 7px;
+      padding: 7px 12px;
+      border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--card-bg);
       color: var(--fg-muted);
       font-family: inherit;
       font-size: 13px;
@@ -252,15 +275,16 @@
     }
 
     .pill-btn:hover {
-      color: var(--fg);
-      border-color: var(--border-strong);
+      color: var(--primary);
+      border-color: var(--primary);
+      background: var(--primary-tint);
     }
 
     .pill-btn.active {
       background: var(--primary);
       border-color: var(--primary);
       color: var(--primary-fg);
-      box-shadow: 0 4px 14px var(--primary-glow);
+      box-shadow: var(--shadow-active);
     }
 
     /* SVG Stage */
@@ -299,7 +323,7 @@
     .detail-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 14px 18px;
       display: flex;
       flex-direction: column;
@@ -323,11 +347,11 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
       font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 5px;
-      background: var(--surface-inner);
-      border: 1px solid var(--border-strong);
-      color: var(--fg-muted);
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--primary-tint);
+      border: 1px solid var(--border);
+      color: var(--primary);
     }
 
     .detail-body {
@@ -344,13 +368,14 @@
     }
 
     .fit-box {
-      background: var(--surface);
+      background: var(--card-bg);
       border: 1px solid var(--border);
-      border-radius: 9px;
+      border-radius: 12px;
       padding: 10px 14px;
       font-size: 13px;
       line-height: 1.45;
       color: var(--fg-muted);
+      box-shadow: var(--shadow-sm);
     }
 
     .fit-tag {
@@ -385,6 +410,12 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="left-nav">
+        <span class="g-dots" aria-hidden="true">
+          <span class="g-dot" style="background: var(--g-blue);"></span>
+          <span class="g-dot" style="background: var(--g-red);"></span>
+          <span class="g-dot" style="background: var(--g-yellow);"></span>
+          <span class="g-dot" style="background: var(--g-green);"></span>
+        </span>
         <div class="segmented" role="tablist" aria-label="Presentation slides">
           <button type="button" class="tab-btn active" data-slide="0">1. Architecture &amp; SDK</button>
           <button type="button" class="tab-btn" data-slide="1">2. Query Lifecycle</button>
@@ -401,7 +432,7 @@
           <button id="btnNext" type="button" class="btn">Next</button>
         </div>
 
-        <button id="btnTheme" type="button" class="btn" title="Switch Dark / Light mode">Light</button>
+        <button id="btnTheme" type="button" class="btn" title="Switch Light / Dark mode">Dark</button>
       </div>
     </header>
 
@@ -614,7 +645,7 @@
 
           <!-- Node 0: Seed Program (Top Left) -->
           <g id="ae-node-0" class="svg-clickable">
-            <rect x="38" y="56" width="462" height="96" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <rect x="38" y="56" width="462" height="96" rx="12" fill="var(--card-bg)" stroke="var(--border-strong)" stroke-width="1.8" />
             <text x="60" y="88" fill="var(--fg)" font-size="17" font-weight="700">Seed Code — initial_program.py</text>
             <text x="60" y="113" fill="var(--fg-muted)" font-size="13.5">Starting "paper airplane" that works okay but is slow or naive.</text>
             <text x="60" y="135" fill="var(--amber)" font-size="13" font-family="monospace"># EVOLVE-BLOCK-START ... # EVOLVE-BLOCK-END</text>
@@ -622,7 +653,7 @@
 
           <!-- Node 1: Gemini Mutator (Top Right) -->
           <g id="ae-node-1" class="svg-clickable">
-            <rect x="620" y="56" width="462" height="96" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <rect x="620" y="56" width="462" height="96" rx="12" fill="var(--card-bg)" stroke="var(--border-strong)" stroke-width="1.8" />
             <text x="642" y="88" fill="var(--fg)" font-size="17" font-weight="700">Gemini Code Mutator (Idea Machine)</text>
             <text x="642" y="113" fill="var(--fg-muted)" font-size="13.5">Reads top-scoring parent programs and proposes new</text>
             <text x="642" y="135" fill="var(--fg-muted)" font-size="13.5">algorithm rewrites strictly inside the evolve block.</text>
@@ -630,7 +661,7 @@
 
           <!-- Node 2: Honest Judge Evaluator (Bottom Left) -->
           <g id="ae-node-2" class="svg-clickable">
-            <rect x="38" y="198" width="462" height="98" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <rect x="38" y="198" width="462" height="98" rx="12" fill="var(--card-bg)" stroke="var(--border-strong)" stroke-width="1.8" />
             <text x="60" y="230" fill="var(--fg)" font-size="17" font-weight="700">Honest Judge — evaluator.py</text>
             <text x="60" y="255" fill="var(--fg-muted)" font-size="13.5">Runs candidate code locally against real test instances</text>
             <text x="60" y="277" fill="var(--green)" font-size="13.5" font-weight="600">Measures objective numeric score (no LLM guessing)</text>
@@ -638,7 +669,7 @@
 
           <!-- Node 3: Population Archive / Best Algorithm (Bottom Right) -->
           <g id="ae-node-3" class="svg-clickable">
-            <rect x="620" y="198" width="462" height="98" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.8" />
+            <rect x="620" y="198" width="462" height="98" rx="12" fill="var(--card-bg)" stroke="var(--border-strong)" stroke-width="1.8" />
             <text x="642" y="230" fill="var(--fg)" font-size="17" font-weight="700">AlphaEvolve Experiment Archive</text>
             <text x="642" y="255" fill="var(--fg-muted)" font-size="13.5">Hill-climbs on your scores: keeps winners, drops losers,</text>
             <text x="642" y="277" fill="var(--primary)" font-size="13.5" font-weight="600">and outputs a fast, reusable winning algorithm.</text>
