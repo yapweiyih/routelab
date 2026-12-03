@@ -1,8 +1,8 @@
-"""Builds the 4-way comparison data the Dashboard tab renders.
+"""Builds the 3-way comparison data the Dashboard tab renders.
 
-Runs Naive / OR-Tools / AlphaEvolve / OpenEvolve on the shared cvrp.INSTANCES and folds
-in each engine's evolution history (run_results.json, openevolve_results.json). An engine
-that hasn't been run yet falls back to the seed heuristic, so this always produces data.
+Runs Naive / OR-Tools / AlphaEvolve on the shared cvrp.INSTANCES and folds
+in AlphaEvolve's evolution history (run_results.json). If AlphaEvolve hasn't been
+run yet it falls back to the seed heuristic, so this always produces data.
 Used by server.py.
 """
 
@@ -19,7 +19,7 @@ from winner import ENGINES, load_engine
 HERE = os.path.dirname(__file__)
 
 # Engines whose evolution history the dashboard charts, in display order.
-EVOLVERS = ("alphaevolve", "openevolve")
+EVOLVERS = ("alphaevolve",)
 METHODS = ("naive", "ortools") + EVOLVERS
 
 

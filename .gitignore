@@ -11,10 +11,6 @@ __pycache__/
 # generated tutorial artifacts (produced by the runs; regenerate locally)
 tutorial*/report.html
 tutorial*/run_results.json
-tutorial*/openevolve_report.html
-tutorial*/openevolve_results.json
-tutorial*/openevolve_output/
 
 # temp modules written by winner.load_engine() while importing an evolved program
 tutorial*/ae_*_winner.py
-tutorial*/oe_*_winner.py

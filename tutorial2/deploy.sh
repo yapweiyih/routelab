@@ -40,11 +40,9 @@ if [[ -z "$PROJECT" ]]; then
   exit 1
 fi
 
-# The evolved heuristics ride along as plain files. Warn loudly if they are missing,
-# because the deploy still "works" — it just serves the naive seed as both engines.
-for f in run_results.json openevolve_results.json; do
-  [[ -f "tutorial2/$f" ]] || echo "WARNING: tutorial2/$f missing — that engine will fall back to the seed heuristic."
-done
+# The evolved heuristic rides along as a plain file. Warn loudly if it is missing,
+# because the deploy still "works" — it just serves the naive seed as AlphaEvolve.
+[[ -f "tutorial2/run_results.json" ]] || echo "WARNING: tutorial2/run_results.json missing — AlphaEvolve will fall back to the seed heuristic."
 
 echo "Deploying $SERVICE to $REGION in $PROJECT…"
 

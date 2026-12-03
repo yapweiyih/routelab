@@ -1,826 +1,2146 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RouteLab — Naive vs OR-Tools vs AlphaEvolve vs OpenEvolve</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-<script type="importmap">
-{ "imports": {
-  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-}}
-</script>
-<style>
-  :root { color-scheme: dark;
-    --naive:#f87171; --ortools:#38bdf8; --ae:#22c55e; --oe:#f59e0b;
-    --bg:#0b1020; --panel:#111a2e; --line:#24314d; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #16223f 0%, var(--bg) 60%);
-         color:#e2e8f0; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; }
-  a { color:#7dd3fc; }
-  .muted { color:#94a3b8; }
-  .chip { display:inline-block; background:#1e293b; border:1px solid var(--line);
-    border-radius:999px; padding:3px 11px; font-size:12px; margin:2px 4px 2px 0; }
-  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.09em; color:#94a3b8; margin:30px 0 12px;
-       border-bottom:1px solid var(--line); padding-bottom:6px; }
-  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
-  button { background:#1e293b; color:#e2e8f0; border:1px solid var(--line); border-radius:8px;
-    padding:7px 11px; font-size:13px; cursor:pointer; } button:hover { border-color:#64748b; }
-  /* ---- header + tabs ---- */
-  header.top { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:18px;
-    padding:12px 20px; background:rgba(11,16,32,.9); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
-  .brand { font-size:19px; font-weight:800; } .brand .sub { font-size:12px; color:#94a3b8; font-weight:400; margin-left:8px; }
-  .tabs { margin-left:auto; display:flex; gap:6px; }
-  .tabs button { font-weight:600; font-size:14px; padding:8px 16px; }
-  .tabs button.active { background:#2563eb; border-color:#2563eb; }
-  .tab { display:none; } .tab.active { display:block; }
-  .wrap { max-width:1180px; margin:0 auto; padding:22px 20px 90px; }
-  /* ---- ELI5 explainer ---- */
-  .eli5 { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px 20px; margin-bottom:8px; }
-  .e-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin:12px 0; }
-  .e-card { background:#0d1526; border:1px solid var(--line); border-left:4px solid var(--c,#334155);
-    border-radius:12px; padding:12px 14px; }
-  .e-card h3 { margin:0 0 6px; font-size:14px; } .e-card p { margin:0; font-size:12.8px; color:#cbd5e1; }
-  /* ---- dashboard ---- */
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; margin:20px 0; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; position:relative; overflow:hidden; }
-  .card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c); }
-  .card .name { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:#cbd5e1; }
-  .card .dist { font-size:32px; font-weight:800; margin:4px 0; }
-  .card .sub { font-size:12px; color:#94a3b8; }
-  .card .tag { position:absolute; right:12px; top:12px; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; }
-  .win { background:rgba(34,197,94,.16); color:#22c55e; }
-  .controls { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; background:var(--panel);
-    border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
-  .seg { display:flex; gap:4px; flex-wrap:wrap; }
-  .seg button.active { background:#2563eb; border-color:#2563eb; font-weight:600; }
-  input[type=range]{ accent-color:#38bdf8; }
-  label.tog { font-size:13px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
-  .scenes { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:14px; }
-  .scene { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px; }
-  .scene h3 { margin:2px 0 8px; font-size:14px; display:flex; align-items:center; gap:8px; }
-  .scene canvas { width:100%; height:280px; display:block; border-radius:8px; background:#070b16; }
-  .readout { display:flex; justify-content:space-between; font-size:13px; margin-top:8px; }
-  .readout b { font-size:18px; }
-  .bars { display:flex; flex-direction:column; gap:10px; }
-  .bar { display:grid; grid-template-columns:120px 1fr 120px; align-items:center; gap:10px; font-size:13px; }
-  .bar .track { background:#0f172a; border:1px solid var(--line); border-radius:6px; height:22px; overflow:hidden; }
-  .bar .fill { height:100%; border-radius:6px; transition:width .6s ease; }
-  pre { margin:0; background:#0d1526; border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; max-height:420px; }
-  code { font:13px/1.5 "SF Mono",Consolas,Menlo,monospace; }
-  .drop { border:1.5px dashed var(--line); border-radius:12px; padding:14px; text-align:center; color:#94a3b8; font-size:13px; margin-top:16px; }
-  .drop.hover { border-color:#38bdf8; color:#e2e8f0; background:rgba(56,189,248,.06); }
-  .spark { width:100%; max-width:520px; }
-  /* ---- map tab ---- */
-  .maplayout { display:flex; gap:14px; padding:16px 20px; }
-  .panel { width:330px; flex:0 0 330px; background:var(--panel); border:1px solid var(--line);
-    border-radius:14px; padding:14px 16px; max-height:82vh; overflow:auto; }
-  #map { flex:1; height:82vh; border-radius:14px; border:1px solid var(--line); }
-  .panel h1 { font-size:17px; margin:0 0 2px; }
-  .row { display:flex; gap:8px; align-items:center; margin:10px 0; flex-wrap:wrap; }
-  .row.seg button { flex:1; }
-  button.primary { background:#16a34a; border-color:#16a34a; font-weight:700; }
-  input[type=number] { width:64px; background:#0f172a; color:#e2e8f0; border:1px solid var(--line); border-radius:7px; padding:6px 8px; }
-  label { font-size:12px; color:#cbd5e1; }
-  table { width:100%; border-collapse:collapse; margin-top:8px; font-size:12.5px; }
-  th,td { padding:6px 6px; text-align:right; border-bottom:1px solid #1e293b; }
-  th:first-child,td:first-child { text-align:left; }
-  .hint { font-size:12px; color:#94a3b8; margin-top:8px; }
-  .err { color:#f87171; font-size:12px; margin-top:6px; }
-  details.rules { background:#0f1830; border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:10px 0; }
-  details.rules summary { cursor:pointer; font-weight:600; font-size:13px; color:#cbd5e1; }
-  details.rules ul { margin:8px 0 2px; padding-left:18px; font-size:12.5px; color:#cbd5e1; }
-  details.rules li { margin:4px 0; } details.rules b { color:#e2e8f0; }
-  /* four algorithms in a 330px panel: wrap into a 2x2 grid rather than squeezing */
-  #methodSel button, #whMethodSel button { flex:1 1 44%; font-weight:600; padding:7px 6px; }
-  #methodSel button.active, #whMethodSel button.active { background:#7c3aed; border-color:#7c3aed; }
-  #codeSel button.active { background:#2563eb; border-color:#2563eb; font-weight:600; }
-  .banner { margin:10px 0 4px; padding:8px 10px; border-radius:9px; background:#2b1d52; border:1px solid #7c3aed;
-    font-size:13px; font-weight:700; display:flex; align-items:center; gap:8px; }
-  .legend .lg-title { font-size:12px; color:#94a3b8; margin:8px 0 4px; }
-  .legend .veh { display:flex; align-items:center; gap:8px; font-size:12.5px; margin:3px 0; }
-  .swatch { width:22px; height:5px; border-radius:3px; flex:0 0 auto; }
-  .full { color:#f59e0b; }
-  /* ---- warehouse tab ---- */
-  #whFloor { flex:1; height:82vh; border-radius:14px; border:1px solid var(--line); background:#070b16; overflow:hidden; }
-  #whFloor svg { width:100%; height:100%; display:block; }
-  #whFloor .hit { cursor:pointer; }
-  #whFloor .hit:hover + .tick, #whFloor .item:hover { opacity:.65; }
-  @media (max-width:900px){ .cards,.scenes,.e-grid{ grid-template-columns:1fr; } .maplayout{ flex-direction:column; } #map,#whFloor{ height:60vh; } .panel{ width:auto; flex:auto; } }
-</style></head>
-<body>
-<header class="top">
-  <div class="brand">🧬 RouteLab <span class="sub">Vehicle Routing — Naive · OR-Tools · AlphaEvolve · OpenEvolve</span></div>
-  <nav class="tabs">
-    <button data-tab="dash" class="active">📊 Dashboard</button>
-    <button data-tab="map">🇮🇩 Live Map</button>
-    <button data-tab="wh">🏬 Warehouse</button>
-  </nav>
-</header>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RouteLab — Naive vs OR-Tools vs AlphaEvolve</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script type="importmap">
+  { "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }}
+  </script>
+  <style>
+    :root {
+      --bg-white: #ffffff;
+      --bg-subtle: #f8f9fa;
+      --bg-code: #f1f3f4;
+      --bg-terminal: #202124;
+      --text-primary: #202124;
+      --text-secondary: #5f6368;
+      --border-hairline: #dadce0;
 
-<!-- ================= DASHBOARD TAB ================= -->
-<section id="tab-dash" class="tab active"><div class="wrap">
-  <div class="eli5">
-    <h2 style="border:none;margin:0 0 4px">New here? Start with this 👇</h2>
-    <div class="e-grid">
-      <div class="e-card">
-        <h3>🎯 The problem (VRP)</h3>
-        <p>A <b>depot</b> must deliver to many <b>stops</b> using a few <b>vehicles</b>. Each vehicle
-        carries a limited load (<b>capacity</b>) and each stop needs some amount (<b>demand</b>).
-        Goal: visit every stop with the <b>least total driving distance</b>, using ≤ the vehicles you have.</p>
-      </div>
-      <div class="e-card" style="--c:var(--naive)">
-        <h3>🐌 Naive</h3>
-        <p>A dumb baseline: pack stops into a truck in list order until it's full, then start another.
-        Ignores geography, so routes zig-zag. Shows what "no planning" costs.</p>
-      </div>
-      <div class="e-card" style="--c:var(--ortools)">
-        <h3>🧭 OR-Tools</h3>
-        <p>Google's classic optimisation <b>solver</b>. Searches hard for near-optimal routes for
-        <i>this exact</i> problem — excellent, but takes seconds and must re-solve every new problem.</p>
-      </div>
-      <div class="e-card" style="--c:var(--ae)">
-        <h3>🧬 AlphaEvolve</h3>
-        <p>Rather than solve one problem, an LLM <b>evolves a reusable strategy (code)</b> graded by a
-        judge. The evolved heuristic runs in milliseconds on <i>any</i> problem — here nearly matching
-        OR-Tools while being ~1000× faster. Runs on <b>Google's hosted service</b>.</p>
-      </div>
-      <div class="e-card" style="--c:var(--oe)">
-        <h3>🧪 OpenEvolve</h3>
-        <p>The <b>open-source</b> take on the same idea (<code>pip install openevolve</code>): it runs
-        on your machine against any LLM endpoint, and keeps a <b>grid of diverse good programs</b>
-        (MAP-Elites, on islands) instead of one champion. Same seed, same judge — so the score
-        difference is the <i>engine</i>, not the problem.</p>
-      </div>
-    </div>
-    <p class="muted" style="font-size:12.5px;margin:6px 0 0">How to read this: each
-      <b>coloured line = one vehicle's route</b> (a loop from the depot ◆). Press <b>Play</b> to watch
-      routes build while the counters race to each method's total distance — <b>shorter is better</b>.
-      Then try the <b>Live Map</b> tab with your own stops on real Jakarta roads.</p>
-  </div>
+      --g-blue: #1a73e8;
+      --g-blue-bg: #e8f0fe;
+      --g-green: #1e8e3e;
+      --g-green-bg: #e6f4ea;
+      --g-yellow: #e37400;
+      --g-yellow-bg: #fef7e0;
+      --g-red: #d93025;
+      --g-red-bg: #fce8e6;
 
-  <div id="metachips" class="muted"></div>
-  <div id="cards" class="cards"></div>
+      --naive: #d93025;
+      --ortools: #1a73e8;
+      --ae: #1e8e3e;
 
-  <h2>Animated routes — press Play; drag a panel to rotate in 3D</h2>
-  <div class="controls">
-    <div class="seg" id="instSel"></div>
-    <span style="flex:1"></span>
-    <button id="play">▶ Play</button>
-    <label class="tog">speed <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1"></label>
-    <span id="methTogs"></span>
-  </div>
-  <div class="scenes" id="scenes"></div>
-
-  <h2>Total distance across all instances (shorter = better)</h2>
-  <div class="bars" id="bars"></div>
-
-  <h2>Score progression — how each engine improved its heuristic</h2>
-  <div id="spark"></div>
-
-  <h2>The evolved heuristics</h2>
-  <div class="row seg" id="codeSel" style="margin-bottom:10px"></div>
-  <pre><code class="language-python" id="code"></code></pre>
-
-  <div class="drop" id="drop">⤓ Drop a <b>viz_data.json</b> here (or click) to load a different run</div>
-  <input type="file" id="file" accept="application/json" style="display:none">
-</div></section>
-
-<!-- ================= LIVE MAP TAB ================= -->
-<section id="tab-map" class="tab"><div class="maplayout">
-  <div class="panel">
-    <h1>🇮🇩 Drop your own stops</h1>
-    <div class="muted">Place a depot and stops on real Jakarta roads, then solve with all four methods.</div>
-    <details class="rules">
-      <summary>ℹ️ How it works & the rules</summary>
-      <ul>
-        <li>🔴 <b>Depot (★)</b> = the hub. Every vehicle starts and ends here.</li>
-        <li>⚪ <b>Stops</b> = customers. The <b>number in each circle is that stop's demand</b>.</li>
-        <li><b>Vehicles (K)</b> = trucks available → max number of routes.</li>
-        <li><b>Capacity (Q)</b> = how much one truck carries per trip.</li>
-        <li><b>Rule:</b> each route's demands must sum to <b>≤ capacity</b> — that's why stops split into trips.</li>
-        <li>🌈 Each <b>colour = one vehicle's route</b> (not an algorithm).</li>
-        <li>✏️ <b>Edit:</b> click a stop to remove it, or drag any marker (incl. depot) to move it.</li>
-      </ul>
-    </details>
-    <div class="row seg">
-      <button id="mDepot">📍 Place depot</button>
-      <button id="mStop" class="active">📦 Place stop</button>
-    </div>
-    <div class="row">
-      <label>stop demand <input type="number" id="demand" value="2" min="1" max="20"></label>
-      <label>vehicles <input type="number" id="veh" value="4" min="1" max="10"></label>
-      <label>capacity <input type="number" id="cap" value="12" min="1" max="99"></label>
-    </div>
-    <div class="row"><label><input type="checkbox" id="roads" checked> 🛣 follow actual roads (Routes API)</label></div>
-    <div class="row">
-      <button class="primary" id="solve">▶ Solve</button>
-      <button id="sample">Load Jakarta sample</button>
-      <button id="clear">Clear</button>
-    </div>
-    <div id="err" class="err"></div>
-    <div id="warn" class="hint" style="color:#f59e0b"></div>
-    <div id="results" style="display:none">
-      <div class="muted" style="margin-top:6px">Choose which algorithm to show on the map:</div>
-      <div class="row seg" id="methodSel">
-        <button data-m="naive">🐌 Naive</button>
-        <button data-m="ortools">🧭 OR-Tools</button>
-        <button data-m="alphaevolve" class="active">🧬 AlphaEvolve</button>
-        <button data-m="openevolve">🧪 OpenEvolve</button>
-      </div>
-      <div class="banner" id="showing">🗺 Showing on map: —</div>
-      <div class="legend" id="legend"></div>
-      <table id="tbl"></table>
-      <div class="hint" id="metaline"></div>
-    </div>
-    <div class="hint">OR-Tools time-limited to 3s. Distances follow real roads when 🛣 is on.</div>
-  </div>
-  <div id="map"></div>
-</div></section>
-
-<!-- ================= WAREHOUSE TAB ================= -->
-<section id="tab-wh" class="tab"><div class="maplayout">
-  <div class="panel">
-    <h1>🏬 Warehouse order picking</h1>
-    <div class="muted">A stock picker walks the aisles to collect a pick list — same rules as the CVRP, on a real floor plan.</div>
-    <details class="rules">
-      <summary>ℹ️ How it works &amp; the rules</summary>
-      <ul>
-        <li>🔴 <b>Station (★)</b> = the picking station. Every trip starts and ends here (it's the depot).</li>
-        <li>⚪ <b>Items</b> = the pick list. The <b>number in each circle is that item's units</b> (its demand).</li>
-        <li><b>Capacity</b> = how many units the picker can carry in one trip.</li>
-        <li><b>Max trips</b> = how many times they may return to the station → max number of routes.</li>
-        <li><b>Rule:</b> each trip's units must sum to <b>≤ capacity</b> — that's why the list splits into trips.</li>
-        <li>🚶 The picker walks the <b>aisles around the rack blocks</b>, so distance is real walking
-            distance, not straight-line — every method is measured on that same walking matrix.</li>
-        <li>🌈 Each <b>colour = one trip</b> (not an algorithm).</li>
-        <li>✏️ <b>Edit:</b> click an item to drop it from the list, or click a faint empty slot to add one.</li>
-      </ul>
-    </details>
-    <div class="row">
-      <label>items <input type="number" id="whN" value="12" min="2" max="40"></label>
-      <label>capacity <input type="number" id="whCap" value="8" min="1" max="99"></label>
-      <label>max trips <input type="number" id="whTrips" value="5" min="1" max="12"></label>
-    </div>
-    <div class="row">
-      <label>units for a hand-added item <input type="number" id="whUnits" value="2" min="1" max="9"></label>
-    </div>
-    <div class="row">
-      <button id="whRand">🎲 Randomize warehouse</button>
-    </div>
-    <div class="row">
-      <button class="primary" id="whSolve">▶ Solve</button>
-      <button id="whClear">Clear</button>
-    </div>
-    <div id="whErr" class="err"></div>
-    <div id="whResults" style="display:none">
-      <div class="muted" style="margin-top:6px">Choose which algorithm to show on the floor:</div>
-      <div class="row seg" id="whMethodSel">
-        <button data-m="naive">🐌 Naive</button>
-        <button data-m="ortools">🧭 OR-Tools</button>
-        <button data-m="alphaevolve" class="active">🧬 AlphaEvolve</button>
-        <button data-m="openevolve">🧪 OpenEvolve</button>
-      </div>
-      <div class="banner" id="whShowing">🏬 Showing on floor: —</div>
-      <div class="row">
-        <button id="whWalk">▶ Walk it</button>
-        <span class="hint" style="margin:0">walked <b id="whWalked" style="color:#c4b5fd">0 m</b></span>
-      </div>
-      <div class="legend" id="whLegend"></div>
-      <table id="whTbl"></table>
-      <div class="hint" id="whMeta"></div>
-    </div>
-    <div class="hint">OR-Tools time-limited to 3s. No Maps key needed — this tab runs fully offline.</div>
-  </div>
-  <div id="whFloor"></div>
-</div></section>
-
-<!-- ================= DASHBOARD SCRIPT (three.js) ================= -->
-<script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-let DATA = __DATA__;
-// Method identity lives in ONE place; every panel below is generated from it, so adding
-// a fifth engine later means adding one entry here (plus a colour var in :root).
-const COLORS = { naive:'#f87171', ortools:'#38bdf8', alphaevolve:'#22c55e', openevolve:'#f59e0b' };
-const LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve', openevolve:'OpenEvolve' };
-const METHODS = ['naive','ortools','alphaevolve','openevolve'];
-const EVOLVERS = ['alphaevolve','openevolve'];
-const ROUTE_PALETTE = [0x38bdf8,0xf472b6,0x22c55e,0xf59e0b,0xa78bfa,0xfb7185,0x2dd4bf,0xfacc15];
-const SUB = 14, DURATION = 3.2;
-const state = { inst:0, playing:false, p:0, speed:1, code:'alphaevolve',
-                show:Object.fromEntries(METHODS.map(k=>[k,true])) };
-const scenes = {};
-// An engine that has never been run falls back to the seed heuristic server-side; say so
-// rather than quietly showing numbers identical to Naive.
-const engine = k => (DATA.engines||{})[k] || {};
-const isSeed = k => EVOLVERS.includes(k) && engine(k).usedSeed !== false;
-
-class RouteScene {
-  constructor(canvas, key){
-    this.key = key;
-    this.renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
-    this.scene = new THREE.Scene();
-    const cm = DATA.coordMax, d = cm*1.7;
-    this.camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
-    this.camera.position.set(0, -d*0.15, d); this.camera.up.set(0,1,0);
-    this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enablePan = false; this.controls.enableDamping = true;
-    this.scene.add(new THREE.AmbientLight(0xffffff, .9));
-    const pl = new THREE.PointLight(0xffffff, .6); pl.position.set(0,0,cm); this.scene.add(pl);
-    const grid = new THREE.GridHelper(cm, 10, 0x1e293b, 0x152036); grid.rotation.x = Math.PI/2; this.scene.add(grid);
-    this.group = new THREE.Group(); this.scene.add(this.group); this.routes = [];
-  }
-  clear(){ this.group.clear(); this.routes = []; }
-  setInstance(inst){
-    this.clear();
-    const cm = DATA.coordMax, off = cm/2;
-    const P = (i)=> new THREE.Vector3(inst.coords[i][0]-off, inst.coords[i][1]-off, 0);
-    inst.coords.forEach((c,i)=>{
-      if(i===0){ const m = new THREE.Mesh(new THREE.OctahedronGeometry(2.6),
-          new THREE.MeshStandardMaterial({color:0xffd166, emissive:0x7a5b00, emissiveIntensity:.5}));
-        m.position.copy(P(0)); this.group.add(m);
-      } else { const r = 1.1 + inst.demands[i]*0.10;
-        const m = new THREE.Mesh(new THREE.SphereGeometry(r,16,16), new THREE.MeshStandardMaterial({color:0x94a3b8}));
-        m.position.copy(P(i)); this.group.add(m); }
-    });
-    const res = inst.methods[this.key];
-    (res.routes||[]).forEach((r, ri)=>{
-      if(!r.length) return;
-      const col = ROUTE_PALETTE[ri % ROUTE_PALETTE.length];
-      const tour = [0, ...r, 0]; const pts = [], cum = [0];
-      for(let k=0;k<tour.length-1;k++){ const a=P(tour[k]), b=P(tour[k+1]);
-        for(let s=0;s<SUB;s++){ pts.push(a.clone().lerp(b, s/SUB)); } }
-      pts.push(P(0));
-      for(let k=1;k<pts.length;k++) cum.push(cum[k-1] + pts[k].distanceTo(pts[k-1]));
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({color:col}));
-      line.geometry.setDrawRange(0,1); this.group.add(line);
-      const veh = new THREE.Mesh(new THREE.SphereGeometry(1.8,12,12),
-        new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:.6}));
-      this.group.add(veh);
-      this.routes.push({pts, cum, line, veh});
-    });
-  }
-  update(p){
-    let revealed = 0;
-    for(const r of this.routes){
-      const n = r.pts.length, count = Math.max(1, Math.floor(p*(n-1))+1);
-      r.line.geometry.setDrawRange(0, count);
-      const idx = Math.min(count-1, n-1); r.veh.position.copy(r.pts[idx]); revealed += r.cum[idx];
+      --sidebar-width: 280px;
+      --header-height: 64px;
     }
-    this.controls.update(); this.renderer.render(this.scene, this.camera); return revealed;
-  }
-  resize(){
-    const c = this.renderer.domElement, w = c.clientWidth, h = c.clientHeight;
-    if(w>0 && h>0 && (c.width!==w || c.height!==h)){ this.renderer.setSize(w,h,false);
-      this.camera.aspect = w/h; this.camera.updateProjectionMatrix(); }
-  }
-}
 
-const fmt = (n)=> n==null? '—' : (Math.round(n*10)/10).toLocaleString();
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-function renderMeta(){
-  const chips = [`<span class="chip">${DATA.instances.length} instances</span>`];
-  for(const k of EVOLVERS){
-    const e = engine(k);
-    chips.push(`<span class="chip"><span class="dot" style="background:${COLORS[k]}"></span> ${LABELS[k]}: `+
-      (isSeed(k) ? 'not run yet (using seed)' : `${e.model||'—'}${e.candidates?` · ${e.candidates} candidates`:''}`)+`</span>`);
-  }
-  document.getElementById('metachips').innerHTML = chips.join('');
-}
-function renderCards(){
-  const s = DATA.summary, best = Math.min(...METHODS.map(k=>s[k].total));
-  document.getElementById('cards').innerHTML = METHODS.map(k=>{
-    const d = s[k], gap = k==='ortools'? null : d.gap_pct, win = d.total===best;
-    return `<div class="card" style="--c:${COLORS[k]}">${win?'<span class="tag win">shortest</span>':''}
-      <div class="name" style="color:${COLORS[k]}">${LABELS[k]}</div><div class="dist">${fmt(d.total)}</div>
-      <div class="sub">total distance · ${d.time_ms<10?d.time_ms.toFixed(2):Math.round(d.time_ms)} ms total`+
-      (gap==null?' · baseline':` · ${gap>0?'+':''}${gap}% vs OR-Tools`)+
-      (isSeed(k)?' · <span style="color:#f59e0b">not evolved yet</span>':'')+`</div></div>`;
-  }).join('');
-}
-function renderControls(){
-  document.getElementById('instSel').innerHTML = DATA.instances.map((x,i)=>
-    `<button data-i="${i}" class="${i===state.inst?'active':''}">${x.name} (N=${x.N})</button>`).join('');
-  document.getElementById('instSel').onclick = (e)=>{ const b = e.target.closest('button'); if(!b) return;
-    state.inst = +b.dataset.i; state.p = 0; state.playing = true;
-    document.querySelectorAll('#instSel button').forEach(x=>x.classList.toggle('active', x===b));
-    loadInstance(); document.getElementById('play').textContent='⏸ Pause'; };
-  document.getElementById('methTogs').innerHTML = METHODS.map(k=>
-    `<label class="tog"><input type="checkbox" data-k="${k}" checked><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</label>`).join(' ');
-  document.getElementById('methTogs').onchange = (e)=>{ state.show[e.target.dataset.k] = e.target.checked; layoutScenes(); };
-  document.getElementById('play').onclick = ()=>{ if(state.p>=1) state.p=0; state.playing = !state.playing;
-    document.getElementById('play').textContent = state.playing?'⏸ Pause':'▶ Play'; };
-  document.getElementById('speed').oninput = (e)=> state.speed = +e.target.value;
-}
-function layoutScenes(){
-  const host = document.getElementById('scenes'); host.innerHTML='';
-  const shown = METHODS.filter(k=>state.show[k]);
-  host.style.gridTemplateColumns = `repeat(${Math.max(1,shown.length)},1fr)`;
-  for(const k of shown){ const div = document.createElement('div'); div.className='scene';
-    div.innerHTML = `<h3><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</h3>
-      <canvas id="cv-${k}"></canvas><div class="readout"><span class="muted">distance</span>
-        <b id="ro-${k}" style="color:${COLORS[k]}">0</b></div>`;
-    host.appendChild(div); scenes[k] = new RouteScene(div.querySelector('canvas'), k); }
-  loadInstance();
-}
-function loadInstance(){ const inst = DATA.instances[state.inst];
-  for(const k in scenes){ scenes[k].resize(); scenes[k].setInstance(inst); } }
-function renderBars(){
-  const s = DATA.summary, max = Math.max(...METHODS.map(k=>s[k].total));
-  document.getElementById('bars').innerHTML = METHODS.map(k=>{ const d = s[k];
-    return `<div class="bar"><span style="color:${COLORS[k]}">${LABELS[k]}</span>
-      <div class="track"><div class="fill" style="width:${d.total/max*100}%;background:${COLORS[k]}"></div></div>
-      <span style="text-align:right">${fmt(d.total)}</span></div>`; }).join('');
-}
-function sparkSvg(key){
-  const ev = engine(key);
-  const pts = [{n:'seed',v:ev.seedScore||0}].concat((ev.steps||[]).map(s=>({n:'#'+s.n, v:s.score})));
-  const W=520,H=120,pad=26, n=Math.max(1,pts.length), bw=(W-2*pad)/n*0.62, mx=Math.max(0.001,...pts.map(p=>p.v));
-  const bars = pts.map((p,i)=>{ const x=pad+(W-2*pad)*(i+0.5)/n - bw/2, h=(H-2*pad)*Math.max(0,p.v/mx), y=H-pad-h;
-    const c = i===0? '#64748b' : (p.v>=(ev.bestScore||1)-1e-9?COLORS[key]:'#38bdf8');
-    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${c}"><title>${p.n}: ${p.v}</title></rect>`+
-      `<text x="${(x+bw/2).toFixed(1)}" y="${H-pad+13}" text-anchor="middle" font-size="10" fill="#94a3b8">${p.n}</text>`; }).join('');
-  const head = `<h3 style="margin:0 0 4px;font-size:14px"><span class="dot" style="background:${COLORS[key]}"></span>
-    ${LABELS[key]} <span class="muted" style="font-weight:400">${isSeed(key)
-      ? '— not run yet' : `— ${ev.seedScore} → <b style="color:${COLORS[key]}">${ev.bestScore}</b>`}</span></h3>`;
-  if(isSeed(key)) return `<div class="scene">${head}<div class="muted" style="font-size:12.5px;padding:14px 4px">
-    No run on disk. Generate one with <code>uv run python ${key==='openevolve'?'run_openevolve.py':'run_cloud.py'}</code>,
-    then restart the server.</div></div>`;
-  return `<div class="scene">${head}
-    <svg class="spark" viewBox="0 0 ${W} ${H}"><line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#334155"/>${bars}</svg></div>`;
-}
-function renderSpark(){
-  document.getElementById('spark').innerHTML =
-    `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
-       ${EVOLVERS.map(sparkSvg).join('')}</div>
-     <div class="muted" style="font-size:12px;margin-top:8px">grey = seed · coloured = that engine's best.
-     Score = NN/(NN+dist); 0.5 = matches nearest-neighbour, higher = shorter. Both engines are graded by the
-     <b>same</b> evaluator on the <b>same</b> instances.</div>`;
-}
-function renderCode(){
-  document.getElementById('codeSel').innerHTML = EVOLVERS.map(k=>
-    `<button data-k="${k}" class="${k===state.code?'active':''}">${k==='openevolve'?'🧪':'🧬'} ${LABELS[k]}</button>`).join('');
-  const ev = engine(state.code), el = document.getElementById('code');
-  el.textContent = ev.bestBlock || `(${LABELS[state.code]} has not been run yet — no evolved code on disk)`;
-  el.removeAttribute('data-highlighted'); el.className = 'language-python';
-  if(window.hljs) hljs.highlightElement(el);
-}
-document.getElementById('codeSel').onclick = e=>{ const b=e.target.closest('button'); if(!b) return;
-  state.code = b.dataset.k; renderCode(); };
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 84px;
+    }
 
-let last = performance.now();
-function tick(now){ const dt = (now-last)/1000; last = now;
-  if(state.playing){ state.p = Math.min(1, state.p + dt*state.speed/DURATION);
-    if(state.p>=1){ state.playing=false; document.getElementById('play').textContent='▶ Replay'; } }
-  for(const k in scenes){ scenes[k].resize(); const dist = scenes[k].update(state.p);
-    const ro = document.getElementById('ro-'+k); if(ro) ro.textContent = Math.round(dist).toLocaleString(); }
-  requestAnimationFrame(tick);
-}
-function renderAll(){ renderMeta(); renderCards(); renderControls(); layoutScenes(); renderBars(); renderSpark(); renderCode();
-  state.p = 0; state.playing = true; document.getElementById('play').textContent='⏸ Pause'; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-white);
+      color: var(--text-primary);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
 
-const drop = document.getElementById('drop'), fileIn = document.getElementById('file');
-drop.onclick = ()=> fileIn.click();
-fileIn.onchange = (e)=> e.target.files[0] && readFile(e.target.files[0]);
-['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hover');}));
-['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hover');}));
-drop.addEventListener('drop', e=>{ const f=e.dataTransfer.files[0]; if(f) readFile(f); });
-function readFile(f){ const r=new FileReader(); r.onload=()=>{ try{ DATA=JSON.parse(r.result); state.inst=0; renderAll(); }
-  catch(err){ alert('Invalid viz_data.json: '+err); } }; r.readAsText(f); }
+    a {
+      color: var(--g-blue);
+    }
 
-renderAll(); requestAnimationFrame(tick);
-</script>
+    /* Top Google-themed Header */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--header-height);
+      background: var(--bg-white);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 100;
+    }
 
-<!-- ================= LIVE MAP SCRIPT (Google Maps) ================= -->
-<script>
-const M_KEYS   = ['naive','ortools','alphaevolve','openevolve'];
-const M_LABELS = { naive:'Naive seed', ortools:'OR-Tools', alphaevolve:'AlphaEvolve', openevolve:'OpenEvolve' };
-const M_ICONS  = { naive:'🐌', ortools:'🧭', alphaevolve:'🧬', openevolve:'🧪' };
-// True when an engine has no evolved heuristic on disk yet, so it is really running the
-// seed and its numbers will match Naive. `meta` is the `meta` block of a /solve response.
-const M_SEED = (meta, k) => !!((meta.engines||{})[k]||{}).usedSeed;
-const M_PALETTE = ['#38bdf8','#f472b6','#22c55e','#f59e0b','#a78bfa','#fb7185','#2dd4bf','#facc15'];
-const JKT = { lat:-6.1754, lng:106.8272 };
-const STAR='M0,-11 L3.2,-3.4 11,-3.4 4.9,1.3 7.1,9 0,4.4 -7.1,9 -4.9,1.3 -11,-3.4 -3.2,-3.4 Z';
-let map, mode='stop', depot=null, stops=[], results=null, shown='alphaevolve', routeLines=[];
+    .top-bar::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(
+        90deg,
+        #4285f4 0%, #4285f4 25%,
+        #ea4335 25%, #ea4335 50%,
+        #fbbc05 50%, #fbbc05 75%,
+        #34a853 75%, #34a853 100%
+      );
+    }
 
-function initMap(){
-  map = new google.maps.Map(document.getElementById('map'), {
-    center: JKT, zoom: 11, mapTypeControl:false, streetViewControl:false, styles: DARK_STYLE });
-  window.__map = map; window.__JKT = JKT;
-  map.addListener('click', e => addPoint(e.latLng.lat(), e.latLng.lng()));
-  document.getElementById('mDepot').onclick = ()=>setMode('depot');
-  document.getElementById('mStop').onclick  = ()=>setMode('stop');
-  document.getElementById('solve').onclick  = solve;
-  document.getElementById('clear').onclick  = clearAll;
-  document.getElementById('sample').onclick = loadSample;
-  document.getElementById('methodSel').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; shown=b.dataset.m;
-    document.querySelectorAll('#methodSel button').forEach(x=>x.classList.toggle('active',x===b));
-    renderResults(); drawRoutes(); };
-}
-window.initMap = initMap;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
 
-function setMode(m){ mode=m; document.getElementById('mDepot').classList.toggle('active', m==='depot');
-  document.getElementById('mStop').classList.toggle('active', m==='stop'); }
-function invalidate(){ clearRoutes(); results=null; document.getElementById('results').style.display='none'; }
+    .brand-logo {
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
 
-function addPoint(lat,lng){
-  if(mode==='depot'){
-    if(depot) depot.marker.setMap(null);
-    const marker=new google.maps.Marker({position:{lat,lng},map,draggable:true,title:'Depot (drag to move)',
-      label:{text:'D',color:'#fff',fontWeight:'700',fontSize:'11px'},
-      icon:{path:STAR,scale:1.4,fillColor:'#ef4444',fillOpacity:1,strokeColor:'#fff',strokeWeight:1.5,anchor:new google.maps.Point(0,0)}});
-    depot={lat,lng,marker};
-    marker.addListener('dragend',e=>{ depot.lat=e.latLng.lat(); depot.lng=e.latLng.lng(); invalidate(); });
-    setMode('stop');
-  } else {
-    const demand=+document.getElementById('demand').value||1;
-    const marker=new google.maps.Marker({position:{lat,lng},map,draggable:true,title:'Click to remove · drag to move',
-      label:{text:String(demand),color:'#0b1020',fontWeight:'700',fontSize:'11px'},
-      icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:'#e2e8f0',fillOpacity:1,strokeColor:'#38bdf8',strokeWeight:2}});
-    const obj={lat,lng,demand,marker}; stops.push(obj);
-    marker.addListener('click',()=>removeStop(obj));
-    marker.addListener('dragend',e=>{ obj.lat=e.latLng.lat(); obj.lng=e.latLng.lng(); invalidate(); });
-  }
-  invalidate();
-}
-function removeStop(obj){ obj.marker.setMap(null); stops = stops.filter(s=>s!==obj); invalidate(); }
-function latLngForIndex(i){ return i===0 ? {lat:depot.lat,lng:depot.lng} : {lat:stops[i-1].lat,lng:stops[i-1].lng}; }
-function clearRoutes(){ routeLines.forEach(l=>l.setMap(null)); routeLines=[]; }
-function clearAll(){ clearRoutes(); if(depot){depot.marker.setMap(null);depot=null;}
-  stops.forEach(s=>s.marker.setMap(null)); stops=[]; results=null;
-  document.getElementById('results').style.display='none'; document.getElementById('err').textContent=''; }
+    .brand-title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
 
-async function solve(){
-  document.getElementById('err').textContent='';
-  if(!depot){ document.getElementById('err').textContent='Place a depot first (📍).'; return; }
-  if(stops.length<2){ document.getElementById('err').textContent='Place at least 2 stops.'; return; }
-  const payload={ depot:{lat:depot.lat,lng:depot.lng},
-    points:stops.map(s=>({lat:s.lat,lng:s.lng,demand:s.demand})),
-    num_vehicles:+document.getElementById('veh').value, capacity:+document.getElementById('cap').value,
-    mode: document.getElementById('roads').checked ? 'driving' : 'straight' };
-  document.getElementById('solve').textContent='⏳ Solving…';
-  try{ const r=await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    const j=await r.json(); if(!r.ok){ document.getElementById('err').textContent=j.error||'error'; return; }
-    results=j; renderResults(); drawRoutes();
-  }catch(e){ document.getElementById('err').textContent='Server error: '+e; }
-  finally{ document.getElementById('solve').textContent='▶ Solve'; }
-}
-function updateShowing(){ document.getElementById('showing').innerHTML =
-  `🗺 Showing on map: <span style="color:#c4b5fd">${M_ICONS[shown]} ${M_LABELS[shown]}</span>`; }
-// "AlphaEvolve gemini-3.5-flash · OpenEvolve not run yet" — which heuristic each engine ran.
-function engineLine(meta){
-  return ['alphaevolve','openevolve'].map(k=>{
-    const e = (meta.engines||{})[k]||{};
-    return `${M_LABELS[k]} ${e.usedSeed===false ? (e.model||'—') : 'not run yet (seed)'}`;
-  }).join(' · ');
-}
-function renderLegend(){
-  const el=document.getElementById('legend'); if(!results){ el.innerHTML=''; return; }
-  const res=results.methods[shown], Q=results.meta.Q, info=res.routes_info||[];
-  if(!res.feasible || !info.length){ el.innerHTML=`<div class="lg-title" style="color:#f59e0b">No feasible routes — try raising <b>capacity</b> or <b>vehicles</b>.</div>`; return; }
-  el.innerHTML=`<div class="lg-title">Vehicles on map (each colour = one truck):</div>`+info.map((v,i)=>
-    `<div class="veh"><span class="swatch" style="background:${M_PALETTE[i%M_PALETTE.length]}"></span>
-      <span>Vehicle ${i+1} — <b class="${v.load>=Q?'full':''}">load ${v.load}/${Q}</b> · ${v.stops} stops · ${v.distance_km} km</span></div>`).join('');
-}
-function renderResults(){
-  document.getElementById('results').style.display='block';
-  const m=results.methods, meta=results.meta, or=m.ortools.distance_km;
-  const hasDur = M_KEYS.some(k=>m[k].duration_min!=null);
-  const best = Math.min(...M_KEYS.map(k=>m[k].distance_km||Infinity));
-  const rows=M_KEYS.map(k=>{ const d=m[k];
-    const gap = (k==='ortools'||!d.distance_km||!or)?'—':((d.distance_km-or)/or*100>=0?'+':'')+((d.distance_km-or)/or*100).toFixed(1)+'%';
-    const col=(gap!=='—'&&parseFloat(gap)<=0)?'#22c55e':'#f87171';
-    const winner = d.distance_km===best ? 'font-weight:700' : '', hl = k===shown ? 'background:rgba(124,58,237,.15)' : '';
-    const seed = M_SEED(meta,k) ? '<span title="this engine has not been run — it is using the seed heuristic" style="color:#f59e0b"> ⚠</span>' : '';
-    return `<tr style="${hl}"><td>${M_ICONS[k]} ${M_LABELS[k]}${seed}</td><td style="${winner}">${d.distance_km??'—'}</td>${hasDur?`<td>${d.duration_min??'—'}</td>`:''}
-      <td>${d.runtime_ms<10?d.runtime_ms:Math.round(d.runtime_ms)}</td><td>${d.vehicles}</td><td style="color:${col}">${gap}</td></tr>`; }).join('');
-  document.getElementById('tbl').innerHTML = `<tr><th>algorithm</th><th>km</th>${hasDur?'<th>min</th>':''}<th>ms</th><th>veh</th><th>gap</th></tr>${rows}`;
-  document.getElementById('metaline').textContent = engineLine(meta) + ` · ${meta.N} stops · K=${meta.K} Q=${meta.Q} · `+
-    (results.mode==='driving'?'real road distances':'straight-line distances');
-  document.getElementById('warn').textContent = results.warning || ''; updateShowing(); renderLegend();
-}
-function drawRoutes(){
-  clearRoutes(); if(!results) return; const res=results.methods[shown]; if(!res) return;
-  const paths = res.paths && res.paths.length ? res.paths.map(p=>p.map(c=>({lat:c[0],lng:c[1]})))
-    : (res.routes||[]).filter(r=>r.length).map(r=>[latLngForIndex(0),...r.map(latLngForIndex),latLngForIndex(0)]);
-  paths.forEach((path,ri)=> routeLines.push(new google.maps.Polyline({path,map,strokeColor:M_PALETTE[ri%M_PALETTE.length],strokeWeight:4,strokeOpacity:0.85})));
-}
-function loadSample(){
-  clearAll(); setMode('depot'); addPoint(-6.1754,106.8272);
-  const s=[[-6.1352,106.8133,3],[-6.1045,106.8804,2],[-6.1588,106.9056,4],[-6.1214,106.7906,2],
-           [-6.1667,106.7897,3],[-6.2185,106.8021,1],[-6.2441,106.7991,2],[-6.2661,106.7845,3],
-           [-6.2445,106.8695,2],[-6.2841,106.8442,1]];
-  s.forEach(([lat,lng,d])=>{ document.getElementById('demand').value=d; addPoint(lat,lng); });
-  document.getElementById('demand').value=2; map.setCenter(JKT); map.setZoom(11);
-}
-const DARK_STYLE=[
- {elementType:'geometry',stylers:[{color:'#1d2c4d'}]},
- {elementType:'labels.text.fill',stylers:[{color:'#8ec3b9'}]},
- {elementType:'labels.text.stroke',stylers:[{color:'#1a3646'}]},
- {featureType:'road',elementType:'geometry',stylers:[{color:'#304a7d'}]},
- {featureType:'road',elementType:'labels.text.fill',stylers:[{color:'#98a5be'}]},
- {featureType:'water',elementType:'geometry',stylers:[{color:'#0e1626'}]},
- {featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit',stylers:[{visibility:'off'}]}
-];
-</script>
+    .brand-subtitle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      border-left: 1px solid var(--border-hairline);
+      padding-left: 12px;
+    }
 
-<!-- ================= WAREHOUSE SCRIPT (inline SVG floor plan) ================= -->
-<script>
-// Warehouse metres -> SVG. SVG's y axis points down, warehouse y points up, so the flip
-// lives in exactly one place (whY) rather than a group transform — that way rack ids,
-// unit counts and axis numbers are never mirrored.
-const WH = { layout:null, items:[], seed:null, results:null, shown:'alphaevolve', walk:null };
-const whEl  = id => document.getElementById(id);
-const whY   = y => WH.layout.height - y;
-const whPt  = p => `${(+p[0]).toFixed(2)},${whY(+p[1]).toFixed(2)}`;
-const whEsc = s => String(s==null?'':s).replace(/[<&>"]/g, c=>({'<':'&lt;','&':'&amp;','>':'&gt;','"':'&quot;'}[c]));
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
 
-async function whPost(url, body){
-  const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const j = await r.json(); if(!r.ok) throw new Error(j.error||'error'); return j;
-}
-function whInvalidate(){ whStopWalk(); WH.results=null; whEl('whResults').style.display='none'; whDraw(); }
+    /* Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
 
-async function whGenerate(seed){
-  whEl('whErr').textContent='';
-  try{
-    const j = await whPost('/warehouse/generate', {seed: seed??null, n_items:+whEl('whN').value||12});
-    WH.layout=j.layout; WH.items=j.items; WH.seed=j.seed; whInvalidate();
-  }catch(e){ whEl('whErr').textContent='Server error: '+e.message; }
-}
+    .pill-blue   { background: var(--g-blue-bg);   color: var(--g-blue); }
+    .pill-green  { background: var(--g-green-bg);  color: var(--g-green); }
+    .pill-yellow { background: var(--g-yellow-bg); color: var(--g-yellow); }
+    .pill-red    { background: var(--g-red-bg);    color: var(--g-red); }
+    .pill-neutral {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+    }
 
-function whDraw(){
-  const L=WH.layout; if(!L) return;
-  const W=L.width, H=L.height, padL=2.8, padT=1.4, padR=1.4, padB=3.0;
-  let step=L.cell||1; while(W/step>60) step*=2; const lab=step*5;
-  let grid='';
-  for(let x=step;x<W-1e-9;x+=step) grid+=`<line x1="${x.toFixed(2)}" y1="0" x2="${x.toFixed(2)}" y2="${H}"/>`;
-  for(let y=step;y<H-1e-9;y+=step) grid+=`<line x1="0" y1="${y.toFixed(2)}" x2="${W}" y2="${y.toFixed(2)}"/>`;
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
 
-  const racks=(L.racks||[]).map(r=>{
-    const fs=Math.max(0.6, Math.min(1.6, Math.min(r.w,r.h)*0.75));
-    return `<rect x="${r.x}" y="${whY(r.y+r.h).toFixed(2)}" width="${r.w}" height="${r.h}" rx="0.2"
-        fill="#1b2740" stroke="#33415a" stroke-width="0.08"/>
-      <text x="${(r.x+r.w/2).toFixed(2)}" y="${whY(r.y+r.h/2).toFixed(2)}" font-size="${fs.toFixed(2)}"
-        fill="#64748b" font-weight="700" text-anchor="middle" dominant-baseline="central">${whEsc(r.id)}</text>`;
-  }).join('');
+    /* Layout */
+    .layout {
+      display: flex;
+      padding-top: var(--header-height);
+      min-height: 100vh;
+    }
 
-  const used=new Set(WH.items.map(i=>i.slot));
-  const slots=(L.slots||[]).filter(s=>!used.has(s.id)).map(s=>
-    `<g><circle cx="${s.x}" cy="${whY(s.y).toFixed(2)}" r="0.13" fill="#3d4c6b"/>
-      <circle class="hit" cx="${s.x}" cy="${whY(s.y).toFixed(2)}" r="0.45" fill="rgba(0,0,0,0)"
-        data-slot="${whEsc(s.id)}"><title>empty slot ${whEsc(s.id)} — click to add an item here</title></circle></g>`).join('');
+    /* Left Sidebar Navigation */
+    .sidebar {
+      position: fixed;
+      top: var(--header-height);
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-width);
+      background: var(--bg-white);
+      border-right: 1px solid var(--border-hairline);
+      padding: 24px 14px;
+      overflow-y: auto;
+      z-index: 50;
+    }
 
-  const items=WH.items.map((it,i)=>
-    `<g class="item" data-item="${i}" style="cursor:pointer">
-      <circle cx="${it.x}" cy="${whY(it.y).toFixed(2)}" r="0.62" fill="#e2e8f0" stroke="#38bdf8" stroke-width="0.13"/>
-      <text x="${it.x}" y="${whY(it.y).toFixed(2)}" font-size="0.72" fill="#0b1020" font-weight="700"
-        text-anchor="middle" dominant-baseline="central">${it.units}</text>
-      <title>${whEsc(it.sku)} · ${whEsc(it.name)} — slot ${whEsc(it.slot)} · ${it.units} units (click to remove)</title></g>`).join('');
+    .nav-group {
+      margin-bottom: 24px;
+    }
 
-  const st=L.station;
-  const station=`<g><path d="${STAR}" transform="translate(${st[0]},${whY(st[1]).toFixed(2)}) scale(0.11)"
-      fill="#ef4444" stroke="#fff" stroke-width="1.4"/>
-    <text x="${st[0]}" y="${(whY(st[1])+2.2).toFixed(2)}" font-size="0.85" fill="#fca5a5"
-      font-weight="700" text-anchor="middle">S</text></g>`;
+    .nav-group-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      padding: 0 14px;
+      margin-bottom: 8px;
+    }
 
-  const res=WH.results && WH.results.methods[WH.shown];
-  const trips=(res && res.feasible ? res.paths||[] : []).map((p,ri)=>
-    `<polyline points="${p.map(whPt).join(' ')}" fill="none" stroke="${M_PALETTE[ri%M_PALETTE.length]}"
-      stroke-width="0.22" stroke-opacity="0.9" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      text-decoration: none;
+      background: transparent;
+      border: none;
+      border-radius: 0 999px 999px 0;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+      margin-bottom: 2px;
+      font-family: inherit;
+    }
 
-  let axis='';
-  for(let x=0;x<=W+1e-9;x+=lab) axis+=`<text x="${x.toFixed(2)}" y="${(H+1.1).toFixed(2)}" font-size="0.7"
-    fill="#64748b" text-anchor="middle">${Math.round(x)}</text>`;
-  for(let y=0;y<=H+1e-9;y+=lab) axis+=`<text x="-0.4" y="${whY(y).toFixed(2)}" font-size="0.7" fill="#64748b"
-    text-anchor="end" dominant-baseline="central">${Math.round(y)}</text>`;
-  axis+=`<text x="0" y="${(H+2.5).toFixed(2)}" font-size="0.8" fill="#94a3b8">0,0 bottom-left · metres · labels every ${lab} m</text>`;
+    .nav-item:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
 
-  whEl('whFloor').innerHTML=
-    `<svg viewBox="${-padL} ${-padT} ${(W+padL+padR).toFixed(2)} ${(H+padT+padB).toFixed(2)}" preserveAspectRatio="xMidYMid meet">
-      <rect x="0" y="0" width="${W}" height="${H}" fill="#0d1526" stroke="#24314d" stroke-width="0.1"/>
-      <g stroke="#16223f" stroke-width="0.05">${grid}</g>
-      ${racks}${slots}${trips}${items}${station}
-      <circle id="whWalker" r="0.5" fill="#fde047" stroke="#0b1020" stroke-width="0.12" style="display:none"/>
-      ${axis}
-    </svg>`;
-}
+    .nav-item.active {
+      background: var(--g-blue-bg);
+      color: var(--g-blue);
+      font-weight: 600;
+    }
 
-async function whSolve(){
-  whEl('whErr').textContent=''; whStopWalk();
-  if(!WH.layout){ await whGenerate(null); }
-  if(WH.items.length<2){ whEl('whErr').textContent='Add at least 2 items to the pick list.'; return; }
-  const btn=whEl('whSolve'); btn.textContent='⏳ Solving…';
-  try{
-    WH.results=await whPost('/warehouse/solve', { seed:WH.seed, items:WH.items,
-      capacity:+whEl('whCap').value||8, max_trips:+whEl('whTrips').value||5 });
-    whRenderResults(); whDraw();
-  }catch(e){ whEl('whErr').textContent=e.message; }
-  finally{ btn.textContent='▶ Solve'; }
-}
+    .nav-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--bg-code);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
 
-function whRenderLegend(){
-  const el=whEl('whLegend'); if(!WH.results){ el.innerHTML=''; return; }
-  const res=WH.results.methods[WH.shown], Q=WH.results.meta.Q, info=res.routes_info||[];
-  if(!res.feasible || !info.length){ el.innerHTML=`<div class="lg-title" style="color:#f59e0b">No feasible plan — try raising <b>capacity</b> or <b>max trips</b>.</div>`; return; }
-  el.innerHTML=`<div class="lg-title">Trips on the floor (each colour = one walk out and back):</div>`+info.map((v,i)=>
-    `<div class="veh"><span class="swatch" style="background:${M_PALETTE[i%M_PALETTE.length]}"></span>
-      <span>Trip ${i+1} — <b class="${v.load>=Q?'full':''}">load ${v.load}/${Q}</b> · ${v.stops} items · ${v.distance_m} m</span></div>`).join('');
-}
-function whRenderResults(){
-  whStopWalk(); whEl('whResults').style.display='block';
-  const m=WH.results.methods, meta=WH.results.meta, or=m.ortools.distance_m;
-  const best=Math.min(...M_KEYS.map(k=>m[k].distance_m||Infinity));
-  const rows=M_KEYS.map(k=>{ const d=m[k];
-    const gap=(k==='ortools'||!d.distance_m||!or)?'—':((d.distance_m-or)/or*100>=0?'+':'')+((d.distance_m-or)/or*100).toFixed(1)+'%';
-    const col=(gap!=='—'&&parseFloat(gap)<=0)?'#22c55e':'#f87171';
-    const winner=d.distance_m===best?'font-weight:700':'', hl=k===WH.shown?'background:rgba(124,58,237,.15)':'';
-    const seed=M_SEED(meta,k)?'<span title="this engine has not been run — it is using the seed heuristic" style="color:#f59e0b"> ⚠</span>':'';
-    return `<tr style="${hl}"><td>${M_ICONS[k]} ${M_LABELS[k]}${seed}</td><td style="${winner}">${d.distance_m??'—'}</td>
-      <td>${d.duration_min??'—'}</td><td>${d.runtime_ms<10?d.runtime_ms:Math.round(d.runtime_ms)}</td>
-      <td>${d.trips}</td><td style="color:${col}">${gap}</td></tr>`; }).join('');
-  whEl('whTbl').innerHTML=`<tr><th>algorithm</th><th>m</th><th>min</th><th>ms</th><th>trips</th><th>gap</th></tr>${rows}`;
-  whEl('whMeta').textContent=engineLine(meta)+` · ${meta.N} items · max trips ${meta.K} · `+
-    `capacity ${meta.Q} · seed ${WH.seed} · true aisle-walking distances`;
-  whEl('whShowing').innerHTML=`🏬 Showing on floor: <span style="color:#c4b5fd">${M_ICONS[WH.shown]} ${M_LABELS[WH.shown]}</span>`;
-  whEl('whWalked').textContent='0 m'; whRenderLegend();
-}
+    .nav-item.active .nav-num {
+      background: var(--g-blue);
+      color: #ffffff;
+    }
 
-function whStopWalk(){
-  if(WH.walk){ cancelAnimationFrame(WH.walk.raf); WH.walk=null; }
-  const w=document.getElementById('whWalker'); if(w) w.style.display='none';
-  whEl('whWalk').textContent='▶ Walk it';
-}
-function whWalkIt(){
-  if(WH.walk){ whStopWalk(); return; }
-  const res=WH.results && WH.results.methods[WH.shown];
-  if(!res || !res.feasible || !(res.paths||[]).length) return;
-  // One leg per trip, walked back-to-back. The metre counter is driven by the *reported*
-  // per-trip distances, so it lands exactly on the method's distance_m.
-  const legs=res.paths.map((pts,i)=>{
-    const cum=[0];
-    for(let k=1;k<pts.length;k++) cum.push(cum[k-1]+Math.hypot(pts[k][0]-pts[k-1][0], pts[k][1]-pts[k-1][1]));
-    return { pts, cum, len:cum[cum.length-1]||0, m:(res.routes_info[i]||{}).distance_m||0 };
-  });
-  const total=legs.reduce((a,l)=>a+l.len,0)||1;
-  const dur=Math.min(16000, Math.max(3500, total*45));
-  const walker=document.getElementById('whWalker'); if(!walker) return;
-  walker.style.display=''; whEl('whWalk').textContent='⏹ Stop';
-  const t0=performance.now();
-  const step=(now)=>{
-    const p=Math.min(1,(now-t0)/dur);
-    let d=p*total, walked=0, li=0;
-    while(li<legs.length-1 && d>legs[li].len){ d-=legs[li].len; walked+=legs[li].m; li++; }
-    const leg=legs[li]; d=Math.max(0, Math.min(d, leg.len));
-    walked += leg.len ? leg.m*(d/leg.len) : leg.m;
-    let k=1; while(k<leg.cum.length-1 && leg.cum[k]<d) k++;
-    const a=leg.pts[Math.max(0,k-1)], b=leg.pts[k]||a;
-    const seg=leg.cum[k]-leg.cum[k-1], f=seg>0?(d-leg.cum[k-1])/seg:0;
-    walker.setAttribute('cx',(a[0]+(b[0]-a[0])*f).toFixed(2));
-    walker.setAttribute('cy',whY(a[1]+(b[1]-a[1])*f).toFixed(2));
-    whEl('whWalked').textContent=(p>=1?res.distance_m:Math.round(walked))+' m';
-    if(p<1){ WH.walk.raf=requestAnimationFrame(step); }
-    else { WH.walk=null; whEl('whWalk').textContent='▶ Walk again'; }
+    .sub-nav {
+      margin: 6px 0 12px 24px;
+      border-left: 1px solid var(--border-hairline);
+      padding-left: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-item.active + .sub-nav {
+      display: flex;
+    }
+
+    .sub-nav a {
+      text-decoration: none;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      border-radius: 6px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .sub-nav a:hover {
+      background: var(--bg-subtle);
+      color: var(--g-blue);
+    }
+
+    .sidebar-legend {
+      padding: 0 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sidebar-legend-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .sidebar-legend-item .dot {
+      margin-top: 5px;
+    }
+
+    .sidebar-legend-item strong {
+      color: var(--text-primary);
+      display: block;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    /* Main Content Area */
+    .content {
+      margin-left: var(--sidebar-width);
+      flex: 1;
+      width: calc(100% - var(--sidebar-width));
+      max-width: none;
+      padding: 36px 44px 84px;
+      min-width: 0;
+    }
+
+    .page-section {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .page-section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Typography */
+    h1 {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+    }
+
+    .lead {
+      font-size: 16px;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+      max-width: 960px;
+    }
+
+    h2 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 38px 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      color: var(--text-primary);
+    }
+
+    h3 {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0 0 6px;
+      color: var(--text-primary);
+    }
+
+    p {
+      margin-bottom: 12px;
+      color: var(--text-primary);
+      font-size: 14.5px;
+    }
+
+    .muted {
+      color: var(--text-secondary);
+    }
+
+    code {
+      font-family: "Roboto Mono", monospace;
+      font-size: 12.5px;
+      background: var(--bg-code);
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #202124;
+    }
+
+    /* Meta chip row */
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    /* Callouts & Cards */
+    .callout {
+      border-left: 4px solid var(--g-blue);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      padding: 14px 18px;
+      margin: 16px 0 24px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .callout strong, .callout b {
+      color: var(--text-primary);
+    }
+
+    .callout-green {
+      border-left-color: var(--g-green);
+      background: #f4fbf6;
+    }
+
+    .callout-yellow {
+      border-left-color: var(--g-yellow);
+      background: #fffbf0;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin: 16px 0 20px;
+    }
+
+    .info-card {
+      background: var(--bg-white);
+      border: 1px solid var(--border-hairline);
+      border-top: 3px solid var(--c, var(--border-hairline));
+      border-radius: 10px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 2px rgba(60, 64, 67, 0.05);
+    }
+
+    .info-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .info-card-head h3 {
+      margin: 0;
+      font-size: 14.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .info-card p {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    /* Metric Stat Strip */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 16px 0 26px;
+    }
+
+    .stat-card {
+      position: relative;
+      border: 1px solid var(--border-hairline);
+      border-left: 4px solid var(--c, var(--g-blue));
+      border-radius: 10px;
+      padding: 16px 18px;
+      background: var(--bg-white);
+      box-shadow: 0 1px 2px rgba(60, 64, 67, 0.05);
+    }
+
+    .stat-card .name {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--c, var(--text-secondary));
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .stat-card .dist {
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.2;
+      margin: 6px 0 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-card .sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .stat-card .tag {
+      position: absolute;
+      right: 14px;
+      top: 14px;
+    }
+
+    /* Framed Architecture / Showcase Panel (matches app-cli.html .arch-panel) */
+    .arch-panel {
+      background: var(--bg-white);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(60, 64, 67, 0.06);
+      margin: 16px 0 26px;
+    }
+
+    .arch-panel-header {
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .arch-panel-body {
+      padding: 16px;
+    }
+
+    /* Controls & Buttons (matching app-cli.html .flow-btn & .video-quality-switch) */
+    .btn, button {
+      font-family: "Inter", sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-white);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      line-height: 1.25;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--g-blue);
+      color: var(--g-blue);
+      background: var(--g-blue-bg);
+    }
+
+    button.primary {
+      background: var(--g-blue);
+      border-color: var(--g-blue);
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(26, 115, 232, 0.25);
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #1765cc;
+      border-color: #1765cc;
+      color: #ffffff;
+    }
+
+    button.success {
+      background: var(--g-green);
+      border-color: var(--g-green);
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(30, 142, 62, 0.22);
+    }
+
+    button.success:hover:not(:disabled) {
+      background: #188038;
+      border-color: #188038;
+      color: #ffffff;
+    }
+
+    .seg {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      background: var(--bg-code);
+      border: 1px solid #e0e3e7;
+      border-radius: 999px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 5px 12px;
+      font-size: 12px;
+      box-shadow: none;
+    }
+
+    .seg button:hover {
+      background: rgba(255, 255, 255, 0.65);
+      color: var(--text-primary);
+      border-color: transparent;
+    }
+
+    .seg button.active {
+      background: var(--bg-white);
+      color: var(--g-blue);
+      border-color: #d2e3fc;
+      box-shadow: 0 1px 2px rgba(32, 33, 36, 0.08);
+    }
+
+    input[type="range"] {
+      accent-color: var(--g-blue);
+      cursor: pointer;
+    }
+
+    label.tog {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* 3D Scenes */
+    .scenes {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .scene {
+      background: var(--bg-white);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .scene h3 {
+      margin: 0 0 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+    }
+
+    .scene canvas {
+      width: 100%;
+      height: 290px;
+      display: block;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid #e8eaed;
+    }
+
+    .readout {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12.5px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f3f4;
+    }
+
+    .readout b {
+      font-family: "Roboto Mono", monospace;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    /* Distance Bars */
+    .bars {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .bar {
+      display: grid;
+      grid-template-columns: 120px 1fr 90px;
+      align-items: center;
+      gap: 12px;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .bar .track {
+      background: var(--bg-code);
+      border: 1px solid #e8eaed;
+      border-radius: 999px;
+      height: 20px;
+      overflow: hidden;
+    }
+
+    .bar .fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.55s ease;
+    }
+
+    .bar .val {
+      text-align: right;
+      font-family: "Roboto Mono", monospace;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Sparkline */
+    .spark {
+      width: 100%;
+      max-width: 640px;
+      display: block;
+    }
+
+    /* Code Panel (matches app-cli.html .code-panel) */
+    .code-panel {
+      width: 100%;
+      min-width: 0;
+      border: 1px solid #d0d7de;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #f6f8fa;
+      box-shadow: 0 1px 3px rgba(27, 31, 36, 0.05);
+      margin: 14px 0 22px;
+    }
+
+    .code-header {
+      background: #eef2f6;
+      border-bottom: 1px solid #d0d7de;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .code-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .code-path {
+      font-family: "Roboto Mono", monospace;
+      font-size: 11.5px;
+      color: #57606a;
+      background: rgba(175, 184, 193, 0.22);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .copy-btn {
+      background: var(--bg-white);
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: "Inter", sans-serif;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #57606a;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--g-blue);
+      color: var(--g-blue);
+      background: #ffffff;
+    }
+
+    pre {
+      margin: 0;
+      padding: 16px 18px;
+      overflow: auto;
+      max-height: 460px;
+      font-family: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      line-height: 1.65;
+      background: #f6f8fa;
+      color: #24292f;
+    }
+
+    pre code {
+      background: transparent !important;
+      padding: 0 !important;
+      font-size: inherit;
+    }
+
+    .drop {
+      border: 1.5px dashed var(--border-hairline);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+      margin-top: 18px;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .drop:hover, .drop.hover {
+      border-color: var(--g-blue);
+      color: var(--g-blue);
+      background: var(--g-blue-bg);
+    }
+
+    /* Map & Warehouse Interactive Workspace */
+    .maplayout {
+      display: flex;
+      gap: 18px;
+      align-items: stretch;
+      margin-top: 16px;
+    }
+
+    .panel {
+      width: 440px;
+      flex: 0 0 440px;
+      background: var(--bg-white);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      padding: 16px 18px;
+      max-height: calc(100vh - 170px);
+      overflow-y: auto;
+      box-shadow: 0 1px 3px rgba(60, 64, 67, 0.06);
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .panel-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    #map, #whFloor {
+      flex: 1;
+      min-height: 560px;
+      height: calc(100vh - 170px);
+      border-radius: 12px;
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 1px 3px rgba(60, 64, 67, 0.06);
+      overflow: hidden;
+    }
+
+    #whFloor {
+      background: var(--bg-subtle);
+    }
+
+    #whFloor svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #whFloor .hit { cursor: pointer; }
+    #whFloor .hit:hover + .tick, #whFloor .item:hover { opacity: 0.72; }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin: 10px 0;
+      flex-wrap: wrap;
+    }
+
+    .row.seg {
+      display: flex;
+      width: 100%;
+    }
+
+    .row.seg button {
+      flex: 1;
+    }
+
+    input[type="number"] {
+      width: 64px;
+      background: var(--bg-white);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-family: "Roboto Mono", monospace;
+      font-size: 13px;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--g-blue);
+      box-shadow: 0 0 0 2px var(--g-blue-bg);
+    }
+
+    .panel label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    details.rules {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 9px 12px;
+      margin: 10px 0 12px;
+    }
+
+    details.rules summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--text-primary);
+    }
+
+    details.rules ul {
+      margin: 8px 0 2px 18px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    details.rules li {
+      margin: 4px 0;
+    }
+
+    details.rules b {
+      color: var(--text-primary);
+    }
+
+    .banner {
+      margin: 10px 0 6px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--g-blue-bg);
+      border: 1px solid #d2e3fc;
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .banner span {
+      color: var(--g-blue);
+    }
+
+    .legend .lg-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin: 10px 0 6px;
+    }
+
+    .legend .veh {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      margin: 4px 0;
+    }
+
+    .swatch {
+      width: 20px;
+      height: 5px;
+      border-radius: 3px;
+      flex: 0 0 auto;
+    }
+
+    .full {
+      color: var(--g-yellow);
+    }
+
+    /* Tables (matching app-cli.html) */
+    .table-wrap {
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 8px 6px;
+      text-align: right;
+      border-bottom: 1px solid var(--border-hairline);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 8px 6px;
+      text-align: right;
+      border-bottom: 1px solid #edf0f3;
+      color: var(--text-primary);
+      font-family: "Roboto Mono", monospace;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+      padding-left: 10px;
+      font-family: "Inter", sans-serif;
+      font-size: 12.5px;
+    }
+
+    th:last-child, td:last-child {
+      padding-right: 10px;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.row-active td {
+      background: var(--g-blue-bg);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    .err {
+      color: var(--g-red);
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-top: 6px;
+    }
+
+    .warn {
+      color: var(--g-yellow);
+      font-size: 12px;
+      font-weight: 500;
+      margin-top: 6px;
+    }
+
+    /* Responsive */
+    @media (max-width: 1120px) {
+      .scenes {
+        grid-template-columns: 1fr;
+      }
+      .stat-grid {
+        grid-template-columns: 1fr;
+      }
+      .maplayout {
+        flex-direction: column;
+      }
+      .panel {
+        width: 100%;
+        flex: auto;
+        max-height: none;
+      }
+      #map, #whFloor {
+        height: 60vh;
+        min-height: 420px;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .brand-subtitle {
+        display: none;
+      }
+      .sidebar {
+        position: static;
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border-hairline);
+        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+      }
+      .nav-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 0;
+      }
+      .nav-group-label, .sub-nav, .nav-group.legend-group {
+        display: none !important;
+      }
+      .nav-item {
+        width: auto;
+        border-radius: 999px;
+        white-space: nowrap;
+        margin-bottom: 0;
+      }
+      .layout {
+        flex-direction: column;
+      }
+      .content {
+        margin-left: 0;
+        width: 100%;
+        padding: 24px 18px 64px;
+      }
+      .maplayout {
+        flex-direction: column;
+      }
+      .panel {
+        width: 100%;
+        flex: auto;
+        max-height: none;
+      }
+      #map, #whFloor {
+        height: 60vh;
+        min-height: 420px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="top-bar">
+    <a href="#top" class="brand" onclick="switchTab('dash'); return false;">
+      <span class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <rect x="1" y="1" width="30" height="30" rx="8" fill="#f8f9fa" stroke="#dadce0" stroke-width="1.5"/>
+          <path d="M8 22 C11 10, 17 10, 24 12" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M8 22 C15 22, 19 19, 23 23" stroke="#34a853" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="8" cy="22" r="3.2" fill="#ea4335"/>
+          <circle cx="16" cy="12" r="2.6" fill="#fbbc04"/>
+          <circle cx="24" cy="12" r="2.6" fill="#1a73e8"/>
+          <circle cx="23" cy="23" r="2.6" fill="#34a853"/>
+        </svg>
+      </span>
+      <span class="brand-title">RouteLab</span>
+      <span class="brand-subtitle">Vehicle Routing — Naive · OR-Tools · AlphaEvolve</span>
+    </a>
+    <div class="top-right">
+      <span class="pill pill-green">AlphaEvolve on Gemini Enterprise</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Left Navigation Menu -->
+    <aside class="sidebar">
+      <div class="nav-group">
+        <div class="nav-group-label">RouteLab Modules</div>
+        <button class="nav-item active" data-tab="dash" onclick="switchTab('dash')">
+          <span class="nav-num">1</span>
+          <span>Benchmark Dashboard</span>
+        </button>
+        <div class="sub-nav">
+          <a href="#sec-overview">1. Problem &amp; Methods</a>
+          <a href="#sec-metrics">2. Summary Metrics</a>
+          <a href="#sec-routes">3. 3D Animated Routes</a>
+          <a href="#sec-bars">4. Distance Comparison</a>
+          <a href="#sec-spark">5. Score Progression</a>
+          <a href="#sec-code">6. Evolved Heuristic</a>
+        </div>
+
+        <button class="nav-item" data-tab="map" onclick="switchTab('map')">
+          <span class="nav-num">2</span>
+          <span>Jakarta Live Map</span>
+        </button>
+
+        <button class="nav-item" data-tab="wh" onclick="switchTab('wh')">
+          <span class="nav-num">3</span>
+          <span>Warehouse Picking</span>
+        </button>
+      </div>
+
+      <div class="nav-group legend-group">
+        <div class="nav-group-label">Methods Compared</div>
+        <div class="sidebar-legend">
+          <div class="sidebar-legend-item">
+            <span class="dot" style="background:var(--naive)"></span>
+            <div><strong>Naive seed</strong>First-fit by list order; ignores geography.</div>
+          </div>
+          <div class="sidebar-legend-item">
+            <span class="dot" style="background:var(--ortools)"></span>
+            <div><strong>OR-Tools</strong>Classic per-instance solver (seconds per solve).</div>
+          </div>
+          <div class="sidebar-legend-item">
+            <span class="dot" style="background:var(--ae)"></span>
+            <div><strong>AlphaEvolve</strong>Evolved reusable code running in milliseconds.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="content" id="top">
+
+      <!-- ================= DASHBOARD SECTION ================= -->
+      <section id="tab-dash" class="page-section active">
+        <h1>RouteLab Benchmark Dashboard</h1>
+        <p class="lead">
+          Capacitated Vehicle Routing (CVRP) benchmark racing a naive baseline, Google's classic OR-Tools
+          solver, and a reusable Python heuristic discovered by <strong>AlphaEvolve</strong>.
+        </p>
+
+        <div id="metachips" class="meta-strip"></div>
+
+        <h2 id="sec-overview">1. Problem &amp; Methods</h2>
+        <div class="card-grid">
+          <div class="info-card" style="--c:#5f6368">
+            <div class="info-card-head">
+              <h3>The Problem (CVRP)</h3>
+              <span class="pill pill-neutral">NP-hard</span>
+            </div>
+            <p>A <strong>depot</strong> must deliver to many <strong>stops</strong> using a limited fleet. Each vehicle has a <strong>capacity</strong> and each stop has a <strong>demand</strong>. Goal: visit every stop with the <strong>least total driving distance</strong>.</p>
+          </div>
+          <div class="info-card" style="--c:var(--naive)">
+            <div class="info-card-head">
+              <h3><span class="dot" style="background:var(--naive)"></span> Naive seed</h3>
+              <span class="pill pill-red">Baseline</span>
+            </div>
+            <p>Packs stops into a truck in list order until full, then starts another. Ignores geography so routes zig-zag — showing what unplanned routing costs.</p>
+          </div>
+          <div class="info-card" style="--c:var(--ortools)">
+            <div class="info-card-head">
+              <h3><span class="dot" style="background:var(--ortools)"></span> OR-Tools</h3>
+              <span class="pill pill-blue">Classic Solver</span>
+            </div>
+            <p>Google's classic optimization <strong>solver</strong>. Searches hard for near-optimal routes for <em>this exact</em> instance — strong quality, but takes seconds and must re-solve every new problem.</p>
+          </div>
+          <div class="info-card" style="--c:var(--ae)">
+            <div class="info-card-head">
+              <h3><span class="dot" style="background:var(--ae)"></span> AlphaEvolve</h3>
+              <span class="pill pill-green">Evolved Code</span>
+            </div>
+            <p>Instead of solving one problem, Gemini <strong>evolves a reusable heuristic</strong> graded by a deterministic judge. The evolved code runs in milliseconds on <em>any</em> instance — matching or beating OR-Tools orders of magnitude faster.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>How to read the visualizations:</strong> Each colored line is <strong>one vehicle's route</strong>
+          (a loop starting and ending at the depot). Press <strong>Play</strong> to watch routes construct while
+          distance counters race — <strong>shorter is better</strong>. Then switch to <strong>Jakarta Live Map</strong>
+          or <strong>Warehouse Picking</strong> in the left menu to test your own problem live.
+        </div>
+
+        <h2 id="sec-metrics">2. Summary Metrics <span class="pill pill-neutral">5 shared instances</span></h2>
+        <div id="cards" class="stat-grid"></div>
+
+        <h2 id="sec-routes">3. 3D Animated Routes <span class="pill pill-blue">Drag to rotate · Scroll to zoom</span></h2>
+        <div class="arch-panel">
+          <div class="arch-panel-header">
+            <div class="seg" id="instSel"></div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <button id="play" class="primary">Play</button>
+              <label class="tog">Speed <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1" /></label>
+              <span id="methTogs" style="display:inline-flex;gap:10px;align-items:center"></span>
+            </div>
+          </div>
+          <div class="arch-panel-body">
+            <div class="scenes" id="scenes"></div>
+          </div>
+        </div>
+
+        <h2 id="sec-bars">4. Total Distance Across All Instances <span class="pill pill-green">Shorter = better</span></h2>
+        <div class="arch-panel">
+          <div class="arch-panel-body">
+            <div class="bars" id="bars"></div>
+          </div>
+        </div>
+
+        <h2 id="sec-spark">5. AlphaEvolve Score Progression</h2>
+        <div id="spark"></div>
+
+        <h2 id="sec-code">6. Evolved Heuristic Source Code</h2>
+        <div class="code-panel">
+          <div class="code-header">
+            <div class="code-label">
+              <span class="dot" style="background:var(--ae)"></span>
+              <span>AlphaEvolve Winning Heuristic</span>
+              <span class="code-path">solve(instance)</span>
+            </div>
+            <button class="copy-btn" id="copyCodeBtn" type="button">Copy code</button>
+          </div>
+          <pre><code class="language-python" id="code"></code></pre>
+        </div>
+
+        <div class="drop" id="drop">Drop a <strong>viz_data.json</strong> file here (or click) to load a different run</div>
+        <input type="file" id="file" accept="application/json" style="display:none" />
+      </section>
+
+      <!-- ================= LIVE MAP SECTION ================= -->
+      <section id="tab-map" class="page-section">
+        <h1>Jakarta Live Map</h1>
+        <p class="lead">
+          Place a depot and delivery stops on real Jakarta roads, then run Naive, OR-Tools, and AlphaEvolve
+          live via the Google Routes API.
+        </p>
+
+        <div class="maplayout">
+          <div class="panel">
+            <div class="panel-title">Build a Delivery Problem</div>
+            <div class="panel-sub">Click the map to place markers, drag to move, or click a stop to remove.</div>
+
+            <details class="rules">
+              <summary>How it works &amp; rules</summary>
+              <ul>
+                <li><b>Depot (D)</b> = central hub. Every vehicle starts and ends here.</li>
+                <li><b>Stops</b> = customers. The <b>number in each circle is that stop's demand</b>.</li>
+                <li><b>Vehicles (K)</b> = trucks available (max routes).</li>
+                <li><b>Capacity (Q)</b> = max load per truck per trip.</li>
+                <li><b>Rule:</b> each route's demands must sum to <b>&le; capacity</b>.</li>
+                <li>Each <b>color = one vehicle's route</b> (not an algorithm).</li>
+              </ul>
+            </details>
+
+            <div class="row seg">
+              <button id="mDepot">Place depot</button>
+              <button id="mStop" class="active">Place stop</button>
+            </div>
+            <div class="row">
+              <label>Demand <input type="number" id="demand" value="2" min="1" max="20" /></label>
+              <label>Vehicles <input type="number" id="veh" value="4" min="1" max="10" /></label>
+              <label>Capacity <input type="number" id="cap" value="12" min="1" max="99" /></label>
+            </div>
+            <div class="row">
+              <label><input type="checkbox" id="roads" checked /> Follow actual roads (Routes API)</label>
+            </div>
+            <div class="row">
+              <button class="primary" id="solve">Solve</button>
+              <button id="sample">Load Jakarta sample</button>
+              <button id="clear">Clear</button>
+            </div>
+
+            <div id="err" class="err"></div>
+            <div id="warn" class="warn"></div>
+
+            <div id="results" style="display:none">
+              <div class="hint" style="margin-top:10px;font-weight:600;color:var(--text-primary)">Algorithm shown on map:</div>
+              <div class="row seg" id="methodSel">
+                <button data-m="naive">Naive</button>
+                <button data-m="ortools">OR-Tools</button>
+                <button data-m="alphaevolve" class="active">AlphaEvolve</button>
+              </div>
+              <div class="banner" id="showing">Showing on map: <span>—</span></div>
+              <div class="legend" id="legend"></div>
+              <div class="table-wrap"><table id="tbl"></table></div>
+              <div class="hint" id="metaline"></div>
+            </div>
+
+            <div class="hint">OR-Tools time-limited to 3s. Distances follow real roads when Routes API is enabled.</div>
+          </div>
+
+          <div id="map"></div>
+        </div>
+      </section>
+
+      <!-- ================= WAREHOUSE SECTION ================= -->
+      <section id="tab-wh" class="page-section">
+        <h1>Warehouse Order Picking</h1>
+        <p class="lead">
+          A stock picker walks warehouse aisles around rack blocks to collect a pick list — the same CVRP
+          constraints measured on true aisle-walking metres.
+        </p>
+
+        <div class="maplayout">
+          <div class="panel">
+            <div class="panel-title">Floor Plan &amp; Pick List</div>
+            <div class="panel-sub">Click an item to remove it, or click an empty rack slot to add one.</div>
+
+            <details class="rules">
+              <summary>How it works &amp; rules</summary>
+              <ul>
+                <li><b>Station (S)</b> = the picking station (depot). Every trip starts and ends here.</li>
+                <li><b>Items</b> = pick list. The <b>number in each circle is that item's units</b> (demand).</li>
+                <li><b>Capacity</b> = units carried per trip; <b>Max trips</b> = max returns to station.</li>
+                <li><b>True aisle walking:</b> every method is scored on the exact shortest walking matrix around rack blocks.</li>
+                <li>Each <b>color = one trip</b> out and back.</li>
+              </ul>
+            </details>
+
+            <div class="row">
+              <label>Items <input type="number" id="whN" value="12" min="2" max="40" /></label>
+              <label>Capacity <input type="number" id="whCap" value="8" min="1" max="99" /></label>
+              <label>Max trips <input type="number" id="whTrips" value="5" min="1" max="12" /></label>
+            </div>
+            <div class="row">
+              <label>Units for added item <input type="number" id="whUnits" value="2" min="1" max="9" /></label>
+            </div>
+            <div class="row">
+              <button id="whRand">Randomize warehouse</button>
+            </div>
+            <div class="row">
+              <button class="primary" id="whSolve">Solve</button>
+              <button id="whClear">Clear</button>
+            </div>
+
+            <div id="whErr" class="err"></div>
+
+            <div id="whResults" style="display:none">
+              <div class="hint" style="margin-top:10px;font-weight:600;color:var(--text-primary)">Algorithm shown on floor:</div>
+              <div class="row seg" id="whMethodSel">
+                <button data-m="naive">Naive</button>
+                <button data-m="ortools">OR-Tools</button>
+                <button data-m="alphaevolve" class="active">AlphaEvolve</button>
+              </div>
+              <div class="banner" id="whShowing">Showing on floor: <span>—</span></div>
+              <div class="row">
+                <button id="whWalk" class="success">Walk it</button>
+                <span class="hint" style="margin:0">Walked <b id="whWalked" style="color:var(--g-blue);font-family:'Roboto Mono',monospace">0 m</b></span>
+              </div>
+              <div class="legend" id="whLegend"></div>
+              <div class="table-wrap"><table id="whTbl"></table></div>
+              <div class="hint" id="whMeta"></div>
+            </div>
+
+            <div class="hint">OR-Tools time-limited to 3s. Runs fully offline without a Maps key.</div>
+          </div>
+
+          <div id="whFloor"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= DASHBOARD SCRIPT (three.js) ================= -->
+  <script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+  let DATA = __DATA__;
+  const COLORS = { naive: '#d93025', ortools: '#1a73e8', alphaevolve: '#1e8e3e' };
+  const LABELS = { naive: 'Naive seed', ortools: 'OR-Tools', alphaevolve: 'AlphaEvolve' };
+  const METHODS = ['naive', 'ortools', 'alphaevolve'];
+  const ROUTE_PALETTE = [0x1a73e8, 0xea4335, 0x1e8e3e, 0xe37400, 0x9334e6, 0x00897b, 0xd81b60, 0x3949ab];
+  const SUB = 14, DURATION = 3.2;
+  const state = {
+    inst: 0,
+    playing: false,
+    p: 0,
+    speed: 1,
+    show: Object.fromEntries(METHODS.map(k => [k, true]))
   };
-  WH.walk={raf:requestAnimationFrame(step)};
-}
+  const scenes = {};
 
-whEl('whFloor').addEventListener('click', e=>{
-  if(!WH.layout) return;
-  const it=e.target.closest('[data-item]');
-  if(it){ WH.items.splice(+it.dataset.item,1); whInvalidate(); return; }
-  const sl=e.target.closest('[data-slot]');
-  if(sl){
-    const s=(WH.layout.slots||[]).find(x=>String(x.id)===sl.dataset.slot); if(!s) return;
-    if(WH.items.length>=40){ whEl('whErr').textContent='max 40 items'; return; }
-    WH.items.push({slot:s.id, x:s.x, y:s.y, units:Math.max(1,+whEl('whUnits').value||2),
-      sku:'ADD-'+s.id, name:'added by hand'});
-    whInvalidate();
+  const aeEngine = () => (DATA.engines || {}).alphaevolve || DATA.evolution || {};
+  const isAeSeed = () => aeEngine().usedSeed !== false;
+
+  class RouteScene {
+    constructor(canvas, key) {
+      this.key = key;
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      this.scene = new THREE.Scene();
+      const cm = DATA.coordMax, d = cm * 1.7;
+      this.camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
+      this.camera.position.set(0, -d * 0.15, d);
+      this.camera.up.set(0, 1, 0);
+      this.controls = new OrbitControls(this.camera, canvas);
+      this.controls.enablePan = false;
+      this.controls.enableDamping = true;
+      this.scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+      const pl = new THREE.PointLight(0xffffff, 0.7);
+      pl.position.set(0, 0, cm);
+      this.scene.add(pl);
+      const grid = new THREE.GridHelper(cm, 10, 0xcbd2d9, 0xe4e7eb);
+      grid.rotation.x = Math.PI / 2;
+      this.scene.add(grid);
+      this.group = new THREE.Group();
+      this.scene.add(this.group);
+      this.routes = [];
+    }
+    clear() {
+      this.group.clear();
+      this.routes = [];
+    }
+    setInstance(inst) {
+      this.clear();
+      const cm = DATA.coordMax, off = cm / 2;
+      const P = (i) => new THREE.Vector3(inst.coords[i][0] - off, inst.coords[i][1] - off, 0);
+      inst.coords.forEach((c, i) => {
+        if (i === 0) {
+          const m = new THREE.Mesh(
+            new THREE.OctahedronGeometry(2.8),
+            new THREE.MeshStandardMaterial({ color: 0xd93025, emissive: 0x7a1610, emissiveIntensity: 0.35 })
+          );
+          m.position.copy(P(0));
+          this.group.add(m);
+        } else {
+          const r = 1.15 + inst.demands[i] * 0.10;
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(r, 16, 16),
+            new THREE.MeshStandardMaterial({ color: 0x5f6368 })
+          );
+          m.position.copy(P(i));
+          this.group.add(m);
+        }
+      });
+      const res = inst.methods[this.key];
+      (res.routes || []).forEach((r, ri) => {
+        if (!r.length) return;
+        const col = ROUTE_PALETTE[ri % ROUTE_PALETTE.length];
+        const tour = [0, ...r, 0];
+        const pts = [], cum = [0];
+        for (let k = 0; k < tour.length - 1; k++) {
+          const a = P(tour[k]), b = P(tour[k + 1]);
+          for (let s = 0; s < SUB; s++) {
+            pts.push(a.clone().lerp(b, s / SUB));
+          }
+        }
+        pts.push(P(0));
+        for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + pts[k].distanceTo(pts[k - 1]));
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col }));
+        line.geometry.setDrawRange(0, 1);
+        this.group.add(line);
+        const veh = new THREE.Mesh(
+          new THREE.SphereGeometry(1.85, 12, 12),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35 })
+        );
+        this.group.add(veh);
+        this.routes.push({ pts, cum, line, veh });
+      });
+    }
+    update(p) {
+      let revealed = 0;
+      for (const r of this.routes) {
+        const n = r.pts.length, count = Math.max(1, Math.floor(p * (n - 1)) + 1);
+        r.line.geometry.setDrawRange(0, count);
+        const idx = Math.min(count - 1, n - 1);
+        r.veh.position.copy(r.pts[idx]);
+        revealed += r.cum[idx];
+      }
+      this.controls.update();
+      this.renderer.render(this.scene, this.camera);
+      return revealed;
+    }
+    resize() {
+      const c = this.renderer.domElement, w = c.clientWidth, h = c.clientHeight;
+      if (w > 0 && h > 0 && (c.width !== w || c.height !== h)) {
+        this.renderer.setSize(w, h, false);
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+      }
+    }
   }
-});
-whEl('whRand').onclick  = ()=> whGenerate(null);
-whEl('whSolve').onclick = whSolve;
-whEl('whWalk').onclick  = whWalkIt;
-whEl('whClear').onclick = ()=>{ WH.items=[]; whEl('whErr').textContent=''; whInvalidate(); };
-whEl('whMethodSel').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; WH.shown=b.dataset.m;
-  document.querySelectorAll('#whMethodSel button').forEach(x=>x.classList.toggle('active',x===b));
-  whRenderResults(); whDraw(); };
-window.whEnsure = ()=>{ if(!WH.layout) whGenerate(null); };
-</script>
 
-<!-- ================= TAB SWITCHING ================= -->
-<script>
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
-  const t=b.dataset.tab;
-  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
-  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('active', s.id==='tab-'+t));
-  if(t==='map' && window.__map){ setTimeout(()=>{ google.maps.event.trigger(window.__map,'resize'); window.__map.setCenter(window.__JKT); }, 40); }
-  if(t==='wh' && window.whEnsure) window.whEnsure();  // never show an empty floor
-}));
-</script>
-<script async src="https://maps.googleapis.com/maps/api/js?key=__GMAPS_KEY__&callback=initMap&loading=async"></script>
-</body></html>
+  const fmt = (n) => n == null ? '—' : (Math.round(n * 10) / 10).toLocaleString();
+
+  function renderMeta() {
+    const e = aeEngine();
+    const chips = [
+      `<span class="pill pill-neutral">${DATA.instances.length} CVRP instances</span>`,
+      `<span class="pill ${isAeSeed() ? 'pill-yellow' : 'pill-green'}"><span class="dot" style="background:${COLORS.alphaevolve}"></span> AlphaEvolve: ` +
+        (isAeSeed() ? 'not run yet (using seed)' : `${e.model || '—'}${e.candidates ? ` · ${e.candidates} candidates` : ''}`) + `</span>`
+    ];
+    if (!isAeSeed() && e.bestScore != null) {
+      chips.push(`<span class="pill pill-blue">Best judge score: ${e.bestScore}</span>`);
+    }
+    document.getElementById('metachips').innerHTML = chips.join('');
+  }
+
+  function renderCards() {
+    const s = DATA.summary, best = Math.min(...METHODS.map(k => s[k].total));
+    document.getElementById('cards').innerHTML = METHODS.map(k => {
+      const d = s[k], gap = k === 'ortools' ? null : d.gap_pct, win = d.total === best;
+      const isSeed = k === 'alphaevolve' && isAeSeed();
+      return `<div class="stat-card" style="--c:${COLORS[k]}">
+        ${win ? '<span class="tag pill pill-green">Shortest</span>' : ''}
+        <div class="name"><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</div>
+        <div class="dist">${fmt(d.total)}</div>
+        <div class="sub">Total distance · ${d.time_ms < 10 ? d.time_ms.toFixed(2) : Math.round(d.time_ms)} ms` +
+        (gap == null ? ' · baseline' : ` · <strong>${gap > 0 ? '+' : ''}${gap}%</strong> vs OR-Tools`) +
+        (isSeed ? ' · <span style="color:var(--g-yellow)">not evolved yet</span>' : '') + `</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderControls() {
+    document.getElementById('instSel').innerHTML = DATA.instances.map((x, i) =>
+      `<button data-i="${i}" class="${i === state.inst ? 'active' : ''}">${x.name} (N=${x.N})</button>`
+    ).join('');
+    document.getElementById('instSel').onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      state.inst = +b.dataset.i; state.p = 0; state.playing = true;
+      document.querySelectorAll('#instSel button').forEach(x => x.classList.toggle('active', x === b));
+      loadInstance();
+      document.getElementById('play').textContent = 'Pause';
+    };
+    document.getElementById('methTogs').innerHTML = METHODS.map(k =>
+      `<label class="tog"><input type="checkbox" data-k="${k}" checked><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</label>`
+    ).join('');
+    document.getElementById('methTogs').onchange = (e) => {
+      state.show[e.target.dataset.k] = e.target.checked;
+      layoutScenes();
+    };
+    document.getElementById('play').onclick = () => {
+      if (state.p >= 1) state.p = 0;
+      state.playing = !state.playing;
+      document.getElementById('play').textContent = state.playing ? 'Pause' : 'Play';
+    };
+    document.getElementById('speed').oninput = (e) => state.speed = +e.target.value;
+  }
+
+  function layoutScenes() {
+    const host = document.getElementById('scenes');
+    host.innerHTML = '';
+    const shown = METHODS.filter(k => state.show[k]);
+    host.style.gridTemplateColumns = `repeat(${Math.max(1, shown.length)}, minmax(0, 1fr))`;
+    for (const k in scenes) delete scenes[k];
+    for (const k of shown) {
+      const div = document.createElement('div');
+      div.className = 'scene';
+      div.innerHTML = `<h3><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</h3>
+        <canvas id="cv-${k}"></canvas>
+        <div class="readout"><span class="muted">Distance revealed</span><b id="ro-${k}" style="color:${COLORS[k]}">0</b></div>`;
+      host.appendChild(div);
+      scenes[k] = new RouteScene(div.querySelector('canvas'), k);
+    }
+    loadInstance();
+  }
+
+  function loadInstance() {
+    const inst = DATA.instances[state.inst];
+    for (const k in scenes) {
+      scenes[k].resize();
+      scenes[k].setInstance(inst);
+    }
+  }
+
+  function renderBars() {
+    const s = DATA.summary, max = Math.max(...METHODS.map(k => s[k].total));
+    document.getElementById('bars').innerHTML = METHODS.map(k => {
+      const d = s[k];
+      return `<div class="bar">
+        <span style="color:${COLORS[k]};display:flex;align-items:center;gap:7px"><span class="dot" style="background:${COLORS[k]}"></span>${LABELS[k]}</span>
+        <div class="track"><div class="fill" style="width:${d.total / max * 100}%;background:${COLORS[k]}"></div></div>
+        <span class="val">${fmt(d.total)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function renderSpark() {
+    const ev = aeEngine();
+    const host = document.getElementById('spark');
+    if (isAeSeed()) {
+      host.innerHTML = `<div class="callout callout-yellow">
+        <strong>No AlphaEvolve run on disk.</strong> Generate one with <code>uv run python run_cloud.py</code>, then restart the server.
+      </div>`;
+      return;
+    }
+    const pts = [{ n: 'seed', v: ev.seedScore || 0 }].concat((ev.steps || []).map(s => ({ n: '#' + s.n, v: s.score })));
+    const W = 600, H = 148, pad = 32, n = Math.max(1, pts.length), bw = (W - 2 * pad) / n * 0.54;
+    const mx = Math.max(0.001, ...pts.map(p => p.v));
+    const bars = pts.map((p, i) => {
+      const x = pad + (W - 2 * pad) * (i + 0.5) / n - bw / 2;
+      const h = (H - 2 * pad - 12) * Math.max(0, p.v / mx);
+      const y = H - pad - h;
+      const c = i === 0 ? '#9aa0a6' : (p.v >= (ev.bestScore || 1) - 1e-9 ? '#1e8e3e' : '#4285f4');
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${c}"><title>${p.n}: ${p.v}</title></rect>` +
+        `<text x="${(x + bw / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#202124">${p.v}</text>` +
+        `<text x="${(x + bw / 2).toFixed(1)}" y="${H - pad + 15}" text-anchor="middle" font-size="11" fill="#5f6368">${p.n}</text>`;
+    }).join('');
+    host.innerHTML = `<div class="arch-panel">
+      <div class="arch-panel-header">
+        <div style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600">
+          <span class="dot" style="background:var(--ae)"></span>
+          AlphaEvolve (${ev.model || 'gemini-3.5-flash'})
+        </div>
+        <span class="pill pill-green">${ev.seedScore} &rarr; ${ev.bestScore}</span>
+      </div>
+      <div class="arch-panel-body">
+        <svg class="spark" viewBox="0 0 ${W} ${H}">
+          <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#dadce0" stroke-width="1.2"/>
+          ${bars}
+        </svg>
+        <div class="hint" style="margin-top:10px">
+          Grey = naive seed · Blue = generated candidates · Green = best heuristic.
+          Score = <code>NN / (NN + dist)</code>; 0.5 matches nearest-neighbour, higher = shorter routes.
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderCode() {
+    const ev = aeEngine(), el = document.getElementById('code');
+    el.textContent = ev.bestBlock || '(AlphaEvolve has not been run yet — no evolved code on disk)';
+    el.removeAttribute('data-highlighted');
+    el.className = 'language-python';
+    if (window.hljs) hljs.highlightElement(el);
+  }
+
+  document.getElementById('copyCodeBtn').onclick = async () => {
+    const btn = document.getElementById('copyCodeBtn');
+    try {
+      await navigator.clipboard.writeText(document.getElementById('code').textContent);
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy code'; }, 1600);
+    } catch {
+      btn.textContent = 'Copy failed';
+      setTimeout(() => { btn.textContent = 'Copy code'; }, 1600);
+    }
+  };
+
+  let last = performance.now();
+  function tick(now) {
+    const dt = (now - last) / 1000; last = now;
+    if (state.playing) {
+      state.p = Math.min(1, state.p + dt * state.speed / DURATION);
+      if (state.p >= 1) {
+        state.playing = false;
+        document.getElementById('play').textContent = 'Replay';
+      }
+    }
+    for (const k in scenes) {
+      scenes[k].resize();
+      const dist = scenes[k].update(state.p);
+      const ro = document.getElementById('ro-' + k);
+      if (ro) ro.textContent = Math.round(dist).toLocaleString();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function renderAll() {
+    renderMeta(); renderCards(); renderControls(); layoutScenes(); renderBars(); renderSpark(); renderCode();
+    state.p = 0; state.playing = true;
+    document.getElementById('play').textContent = 'Pause';
+  }
+
+  const drop = document.getElementById('drop'), fileIn = document.getElementById('file');
+  drop.onclick = () => fileIn.click();
+  fileIn.onchange = (e) => e.target.files[0] && readFile(e.target.files[0]);
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('hover'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('hover'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+  function readFile(f) {
+    const r = new FileReader();
+    r.onload = () => {
+      try { DATA = JSON.parse(r.result); state.inst = 0; renderAll(); }
+      catch (err) { alert('Invalid viz_data.json: ' + err); }
+    };
+    r.readAsText(f);
+  }
+
+  renderAll();
+  requestAnimationFrame(tick);
+  </script>
+
+  <!-- ================= LIVE MAP SCRIPT (Google Maps) ================= -->
+  <script>
+  const M_KEYS = ['naive', 'ortools', 'alphaevolve'];
+  const M_LABELS = { naive: 'Naive seed', ortools: 'OR-Tools', alphaevolve: 'AlphaEvolve' };
+  const M_SEED = (meta, k) => !!((meta.engines || {})[k] || {}).usedSeed;
+  const M_PALETTE = ['#1a73e8', '#ea4335', '#1e8e3e', '#e37400', '#9334e6', '#00897b', '#d81b60', '#3949ab'];
+  const JKT = { lat: -6.1754, lng: 106.8272 };
+  const STAR = 'M0,-11 L3.2,-3.4 11,-3.4 4.9,1.3 7.1,9 0,4.4 -7.1,9 -4.9,1.3 -11,-3.4 -3.2,-3.4 Z';
+  let map, mode = 'stop', depot = null, stops = [], results = null, shown = 'alphaevolve', routeLines = [];
+
+  function initMap() {
+    map = new google.maps.Map(document.getElementById('map'), {
+      center: JKT, zoom: 11, mapTypeControl: false, streetViewControl: false, styles: LIGHT_STYLE
+    });
+    window.__map = map; window.__JKT = JKT;
+    map.addListener('click', e => addPoint(e.latLng.lat(), e.latLng.lng()));
+    document.getElementById('mDepot').onclick = () => setMode('depot');
+    document.getElementById('mStop').onclick = () => setMode('stop');
+    document.getElementById('solve').onclick = solve;
+    document.getElementById('clear').onclick = clearAll;
+    document.getElementById('sample').onclick = loadSample;
+    document.getElementById('methodSel').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      shown = b.dataset.m;
+      document.querySelectorAll('#methodSel button').forEach(x => x.classList.toggle('active', x === b));
+      renderResults(); drawRoutes();
+    };
+  }
+  window.initMap = initMap;
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById('mDepot').classList.toggle('active', m === 'depot');
+    document.getElementById('mStop').classList.toggle('active', m === 'stop');
+  }
+  function invalidate() {
+    clearRoutes(); results = null;
+    document.getElementById('results').style.display = 'none';
+  }
+
+  function addPoint(lat, lng) {
+    if (mode === 'depot') {
+      if (depot) depot.marker.setMap(null);
+      const marker = new google.maps.Marker({
+        position: { lat, lng }, map, draggable: true, title: 'Depot (drag to move)',
+        label: { text: 'D', color: '#fff', fontWeight: '700', fontSize: '11px' },
+        icon: { path: STAR, scale: 1.4, fillColor: '#d93025', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 1.5, anchor: new google.maps.Point(0, 0) }
+      });
+      depot = { lat, lng, marker };
+      marker.addListener('dragend', e => { depot.lat = e.latLng.lat(); depot.lng = e.latLng.lng(); invalidate(); });
+      setMode('stop');
+    } else {
+      const demand = +document.getElementById('demand').value || 1;
+      const marker = new google.maps.Marker({
+        position: { lat, lng }, map, draggable: true, title: 'Click to remove · drag to move',
+        label: { text: String(demand), color: '#202124', fontWeight: '700', fontSize: '11px' },
+        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 10, fillColor: '#ffffff', fillOpacity: 1, strokeColor: '#1a73e8', strokeWeight: 2.2 }
+      });
+      const obj = { lat, lng, demand, marker }; stops.push(obj);
+      marker.addListener('click', () => removeStop(obj));
+      marker.addListener('dragend', e => { obj.lat = e.latLng.lat(); obj.lng = e.latLng.lng(); invalidate(); });
+    }
+    invalidate();
+  }
+  function removeStop(obj) { obj.marker.setMap(null); stops = stops.filter(s => s !== obj); invalidate(); }
+  function latLngForIndex(i) { return i === 0 ? { lat: depot.lat, lng: depot.lng } : { lat: stops[i - 1].lat, lng: stops[i - 1].lng }; }
+  function clearRoutes() { routeLines.forEach(l => l.setMap(null)); routeLines = []; }
+  function clearAll() {
+    clearRoutes();
+    if (depot) { depot.marker.setMap(null); depot = null; }
+    stops.forEach(s => s.marker.setMap(null)); stops = []; results = null;
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('err').textContent = '';
+  }
+
+  async function solve() {
+    document.getElementById('err').textContent = '';
+    if (!depot) { document.getElementById('err').textContent = 'Place a depot first.'; return; }
+    if (stops.length < 2) { document.getElementById('err').textContent = 'Place at least 2 stops.'; return; }
+    const payload = {
+      depot: { lat: depot.lat, lng: depot.lng },
+      points: stops.map(s => ({ lat: s.lat, lng: s.lng, demand: s.demand })),
+      num_vehicles: +document.getElementById('veh').value,
+      capacity: +document.getElementById('cap').value,
+      mode: document.getElementById('roads').checked ? 'driving' : 'straight'
+    };
+    document.getElementById('solve').textContent = 'Solving…';
+    try {
+      const r = await fetch('/solve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const j = await r.json();
+      if (!r.ok) { document.getElementById('err').textContent = j.error || 'error'; return; }
+      results = j; renderResults(); drawRoutes();
+    } catch (e) {
+      document.getElementById('err').textContent = 'Server error: ' + e;
+    } finally {
+      document.getElementById('solve').textContent = 'Solve';
+    }
+  }
+
+  function updateShowing() {
+    document.getElementById('showing').innerHTML = `Showing on map: <span>${M_LABELS[shown]}</span>`;
+  }
+  function engineLine(meta) {
+    const e = (meta.engines || {}).alphaevolve || {};
+    return `AlphaEvolve ${e.usedSeed === false ? (e.model || '—') : 'not run yet (seed)'}`;
+  }
+  function renderLegend() {
+    const el = document.getElementById('legend'); if (!results) { el.innerHTML = ''; return; }
+    const res = results.methods[shown], Q = results.meta.Q, info = res.routes_info || [];
+    if (!res.feasible || !info.length) {
+      el.innerHTML = `<div class="lg-title" style="color:var(--g-yellow)">No feasible routes — try raising <b>capacity</b> or <b>vehicles</b>.</div>`;
+      return;
+    }
+    el.innerHTML = `<div class="lg-title">Vehicles on map (each color = one truck):</div>` + info.map((v, i) =>
+      `<div class="veh"><span class="swatch" style="background:${M_PALETTE[i % M_PALETTE.length]}"></span>
+        <span>Vehicle ${i + 1} — <b class="${v.load >= Q ? 'full' : ''}">load ${v.load}/${Q}</b> · ${v.stops} stops · ${v.distance_km} km</span></div>`
+    ).join('');
+  }
+  function renderResults() {
+    document.getElementById('results').style.display = 'block';
+    const m = results.methods, meta = results.meta, or = m.ortools.distance_km;
+    const hasDur = M_KEYS.some(k => m[k].duration_min != null);
+    const best = Math.min(...M_KEYS.map(k => m[k].distance_km || Infinity));
+    const rows = M_KEYS.map(k => {
+      const d = m[k];
+      const gap = (k === 'ortools' || !d.distance_km || !or) ? '—' : ((d.distance_km - or) / or * 100 >= 0 ? '+' : '') + ((d.distance_km - or) / or * 100).toFixed(1) + '%';
+      const col = (gap !== '—' && parseFloat(gap) <= 0) ? '#1e8e3e' : '#d93025';
+      const winner = d.distance_km === best ? 'font-weight:700;color:#1e8e3e' : '';
+      const cls = k === shown ? 'row-active' : '';
+      const seed = M_SEED(meta, k) ? '<span title="using seed heuristic" style="color:#e37400"> (seed)</span>' : '';
+      return `<tr class="${cls}"><td>${M_LABELS[k]}${seed}</td><td style="${winner}">${d.distance_km ?? '—'}</td>${hasDur ? `<td>${d.duration_min ?? '—'}</td>` : ''}
+        <td>${d.runtime_ms < 10 ? d.runtime_ms : Math.round(d.runtime_ms)}</td><td>${d.vehicles}</td><td style="color:${col};font-weight:600">${gap}</td></tr>`;
+    }).join('');
+    document.getElementById('tbl').innerHTML = `<tr><th>Algorithm</th><th>km</th>${hasDur ? '<th>min</th>' : ''}<th>ms</th><th>veh</th><th>gap</th></tr>${rows}`;
+    document.getElementById('metaline').textContent = engineLine(meta) + ` · ${meta.N} stops · K=${meta.K} Q=${meta.Q} · ` +
+      (results.mode === 'driving' ? 'real road distances' : 'straight-line distances');
+    document.getElementById('warn').textContent = results.warning || '';
+    updateShowing(); renderLegend();
+  }
+  function drawRoutes() {
+    clearRoutes(); if (!results) return;
+    const res = results.methods[shown]; if (!res) return;
+    const paths = res.paths && res.paths.length ? res.paths.map(p => p.map(c => ({ lat: c[0], lng: c[1] })))
+      : (res.routes || []).filter(r => r.length).map(r => [latLngForIndex(0), ...r.map(latLngForIndex), latLngForIndex(0)]);
+    paths.forEach((path, ri) => routeLines.push(new google.maps.Polyline({
+      path, map, strokeColor: M_PALETTE[ri % M_PALETTE.length], strokeWeight: 4.5, strokeOpacity: 0.9
+    })));
+  }
+  function loadSample() {
+    clearAll(); setMode('depot'); addPoint(-6.1754, 106.8272);
+    const s = [
+      [-6.1352, 106.8133, 3], [-6.1045, 106.8804, 2], [-6.1588, 106.9056, 4], [-6.1214, 106.7906, 2],
+      [-6.1667, 106.7897, 3], [-6.2185, 106.8021, 1], [-6.2441, 106.7991, 2], [-6.2661, 106.7845, 3],
+      [-6.2445, 106.8695, 2], [-6.2841, 106.8442, 1]
+    ];
+    s.forEach(([lat, lng, d]) => { document.getElementById('demand').value = d; addPoint(lat, lng); });
+    document.getElementById('demand').value = 2;
+    map.setCenter(JKT); map.setZoom(11);
+  }
+  const LIGHT_STYLE = [
+    { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+    { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#dbeafe' }] },
+    { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#f8f9fa' }] },
+    { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#ffffff' }] },
+    { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#dadce0' }] }
+  ];
+  </script>
+
+  <!-- ================= WAREHOUSE SCRIPT (inline SVG floor plan) ================= -->
+  <script>
+  const WH = { layout: null, items: [], seed: null, results: null, shown: 'alphaevolve', walk: null };
+  const whEl = id => document.getElementById(id);
+  const whY = y => WH.layout.height - y;
+  const whPt = p => `${(+p[0]).toFixed(2)},${whY(+p[1]).toFixed(2)}`;
+  const whEsc = s => String(s == null ? '' : s).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  async function whPost(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'error'); return j;
+  }
+  function whInvalidate() { whStopWalk(); WH.results = null; whEl('whResults').style.display = 'none'; whDraw(); }
+
+  async function whGenerate(seed) {
+    whEl('whErr').textContent = '';
+    try {
+      const j = await whPost('/warehouse/generate', { seed: seed ?? null, n_items: +whEl('whN').value || 12 });
+      WH.layout = j.layout; WH.items = j.items; WH.seed = j.seed; whInvalidate();
+    } catch (e) { whEl('whErr').textContent = 'Server error: ' + e.message; }
+  }
+
+  function whDraw() {
+    const L = WH.layout; if (!L) return;
+    const W = L.width, H = L.height, padL = 2.8, padT = 1.4, padR = 1.4, padB = 3.0;
+    let step = L.cell || 1; while (W / step > 60) step *= 2; const lab = step * 5;
+    let grid = '';
+    for (let x = step; x < W - 1e-9; x += step) grid += `<line x1="${x.toFixed(2)}" y1="0" x2="${x.toFixed(2)}" y2="${H}"/>`;
+    for (let y = step; y < H - 1e-9; y += step) grid += `<line x1="0" y1="${y.toFixed(2)}" x2="${W}" y2="${y.toFixed(2)}"/>`;
+
+    const racks = (L.racks || []).map(r => {
+      const fs = Math.max(0.6, Math.min(1.6, Math.min(r.w, r.h) * 0.75));
+      return `<rect x="${r.x}" y="${whY(r.y + r.h).toFixed(2)}" width="${r.w}" height="${r.h}" rx="0.25"
+          fill="#e8f0fe" stroke="#aecbfa" stroke-width="0.1"/>
+        <text x="${(r.x + r.w / 2).toFixed(2)}" y="${whY(r.y + r.h / 2).toFixed(2)}" font-size="${fs.toFixed(2)}"
+          fill="#1967d2" font-weight="700" text-anchor="middle" dominant-baseline="central">${whEsc(r.id)}</text>`;
+    }).join('');
+
+    const used = new Set(WH.items.map(i => i.slot));
+    const slots = (L.slots || []).filter(s => !used.has(s.id)).map(s =>
+      `<g><circle cx="${s.x}" cy="${whY(s.y).toFixed(2)}" r="0.14" fill="#bdc1c6"/>
+        <circle class="hit" cx="${s.x}" cy="${whY(s.y).toFixed(2)}" r="0.45" fill="rgba(0,0,0,0)"
+          data-slot="${whEsc(s.id)}"><title>empty slot ${whEsc(s.id)} — click to add an item here</title></circle></g>`
+    ).join('');
+
+    const items = WH.items.map((it, i) =>
+      `<g class="item" data-item="${i}" style="cursor:pointer">
+        <circle cx="${it.x}" cy="${whY(it.y).toFixed(2)}" r="0.64" fill="#ffffff" stroke="#1a73e8" stroke-width="0.14"/>
+        <text x="${it.x}" y="${whY(it.y).toFixed(2)}" font-size="0.72" fill="#202124" font-weight="700"
+          text-anchor="middle" dominant-baseline="central">${it.units}</text>
+        <title>${whEsc(it.sku)} · ${whEsc(it.name)} — slot ${whEsc(it.slot)} · ${it.units} units (click to remove)</title></g>`
+    ).join('');
+
+    const st = L.station;
+    const station = `<g><path d="${STAR}" transform="translate(${st[0]},${whY(st[1]).toFixed(2)}) scale(0.115)"
+        fill="#d93025" stroke="#ffffff" stroke-width="1.4"/>
+      <text x="${st[0]}" y="${(whY(st[1]) + 2.2).toFixed(2)}" font-size="0.85" fill="#d93025"
+        font-weight="700" text-anchor="middle">S</text></g>`;
+
+    const res = WH.results && WH.results.methods[WH.shown];
+    const trips = (res && res.feasible ? res.paths || [] : []).map((p, ri) =>
+      `<polyline points="${p.map(whPt).join(' ')}" fill="none" stroke="${M_PALETTE[ri % M_PALETTE.length]}"
+        stroke-width="0.24" stroke-opacity="0.9" stroke-linejoin="round" stroke-linecap="round"/>`
+    ).join('');
+
+    let axis = '';
+    for (let x = 0; x <= W + 1e-9; x += lab) axis += `<text x="${x.toFixed(2)}" y="${(H + 1.1).toFixed(2)}" font-size="0.7"
+      fill="#5f6368" text-anchor="middle">${Math.round(x)}</text>`;
+    for (let y = 0; y <= H + 1e-9; y += lab) axis += `<text x="-0.4" y="${whY(y).toFixed(2)}" font-size="0.7" fill="#5f6368"
+      text-anchor="end" dominant-baseline="central">${Math.round(y)}</text>`;
+    axis += `<text x="0" y="${(H + 2.5).toFixed(2)}" font-size="0.8" fill="#5f6368">0,0 bottom-left · metres · labels every ${lab} m</text>`;
+
+    whEl('whFloor').innerHTML =
+      `<svg viewBox="${-padL} ${-padT} ${(W + padL + padR).toFixed(2)} ${(H + padT + padB).toFixed(2)}" preserveAspectRatio="xMidYMid meet">
+        <rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff" stroke="#dadce0" stroke-width="0.12"/>
+        <g stroke="#edf0f3" stroke-width="0.06">${grid}</g>
+        ${racks}${slots}${trips}${items}${station}
+        <circle id="whWalker" r="0.54" fill="#fbbc04" stroke="#202124" stroke-width="0.13" style="display:none"/>
+        ${axis}
+      </svg>`;
+  }
+
+  async function whSolve() {
+    whEl('whErr').textContent = ''; whStopWalk();
+    if (!WH.layout) { await whGenerate(null); }
+    if (WH.items.length < 2) { whEl('whErr').textContent = 'Add at least 2 items to the pick list.'; return; }
+    const btn = whEl('whSolve'); btn.textContent = 'Solving…';
+    try {
+      WH.results = await whPost('/warehouse/solve', {
+        seed: WH.seed, items: WH.items,
+        capacity: +whEl('whCap').value || 8, max_trips: +whEl('whTrips').value || 5
+      });
+      whRenderResults(); whDraw();
+    } catch (e) { whEl('whErr').textContent = e.message; }
+    finally { btn.textContent = 'Solve'; }
+  }
+
+  function whRenderLegend() {
+    const el = whEl('whLegend'); if (!WH.results) { el.innerHTML = ''; return; }
+    const res = WH.results.methods[WH.shown], Q = WH.results.meta.Q, info = res.routes_info || [];
+    if (!res.feasible || !info.length) {
+      el.innerHTML = `<div class="lg-title" style="color:var(--g-yellow)">No feasible plan — try raising <b>capacity</b> or <b>max trips</b>.</div>`;
+      return;
+    }
+    el.innerHTML = `<div class="lg-title">Trips on floor (each color = one walk out and back):</div>` + info.map((v, i) =>
+      `<div class="veh"><span class="swatch" style="background:${M_PALETTE[i % M_PALETTE.length]}"></span>
+        <span>Trip ${i + 1} — <b class="${v.load >= Q ? 'full' : ''}">load ${v.load}/${Q}</b> · ${v.stops} items · ${v.distance_m} m</span></div>`
+    ).join('');
+  }
+
+  function whRenderResults() {
+    whStopWalk(); whEl('whResults').style.display = 'block';
+    const m = WH.results.methods, meta = WH.results.meta, or = m.ortools.distance_m;
+    const best = Math.min(...M_KEYS.map(k => m[k].distance_m || Infinity));
+    const rows = M_KEYS.map(k => {
+      const d = m[k];
+      const gap = (k === 'ortools' || !d.distance_m || !or) ? '—' : ((d.distance_m - or) / or * 100 >= 0 ? '+' : '') + ((d.distance_m - or) / or * 100).toFixed(1) + '%';
+      const col = (gap !== '—' && parseFloat(gap) <= 0) ? '#1e8e3e' : '#d93025';
+      const winner = d.distance_m === best ? 'font-weight:700;color:#1e8e3e' : '';
+      const cls = k === WH.shown ? 'row-active' : '';
+      const seed = M_SEED(meta, k) ? '<span title="using seed heuristic" style="color:#e37400"> (seed)</span>' : '';
+      return `<tr class="${cls}"><td>${M_LABELS[k]}${seed}</td><td style="${winner}">${d.distance_m ?? '—'}</td>
+        <td>${d.duration_min ?? '—'}</td><td>${d.runtime_ms < 10 ? d.runtime_ms : Math.round(d.runtime_ms)}</td>
+        <td>${d.trips}</td><td style="color:${col};font-weight:600">${gap}</td></tr>`;
+    }).join('');
+    whEl('whTbl').innerHTML = `<tr><th>Algorithm</th><th>m</th><th>min</th><th>ms</th><th>trips</th><th>gap</th></tr>${rows}`;
+    whEl('whMeta').textContent = engineLine(meta) + ` · ${meta.N} items · max trips ${meta.K} · capacity ${meta.Q} · seed ${WH.seed} · true aisle-walking distances`;
+    whEl('whShowing').innerHTML = `Showing on floor: <span>${M_LABELS[WH.shown]}</span>`;
+    whEl('whWalked').textContent = '0 m';
+    whRenderLegend();
+  }
+
+  function whStopWalk() {
+    if (WH.walk) { cancelAnimationFrame(WH.walk.raf); WH.walk = null; }
+    const w = document.getElementById('whWalker'); if (w) w.style.display = 'none';
+    whEl('whWalk').textContent = 'Walk it';
+  }
+
+  function whWalkIt() {
+    if (WH.walk) { whStopWalk(); return; }
+    const res = WH.results && WH.results.methods[WH.shown];
+    if (!res || !res.feasible || !(res.paths || []).length) return;
+    const legs = res.paths.map((pts, i) => {
+      const cum = [0];
+      for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+      return { pts, cum, len: cum[cum.length - 1] || 0, m: (res.routes_info[i] || {}).distance_m || 0 };
+    });
+    const total = legs.reduce((a, l) => a + l.len, 0) || 1;
+    const dur = Math.min(16000, Math.max(3500, total * 45));
+    const walker = document.getElementById('whWalker'); if (!walker) return;
+    walker.style.display = ''; whEl('whWalk').textContent = 'Stop';
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      let d = p * total, walked = 0, li = 0;
+      while (li < legs.length - 1 && d > legs[li].len) { d -= legs[li].len; walked += legs[li].m; li++; }
+      const leg = legs[li]; d = Math.max(0, Math.min(d, leg.len));
+      walked += leg.len ? leg.m * (d / leg.len) : leg.m;
+      let k = 1; while (k < leg.cum.length - 1 && leg.cum[k] < d) k++;
+      const a = leg.pts[Math.max(0, k - 1)], b = leg.pts[k] || a;
+      const seg = leg.cum[k] - leg.cum[k - 1], f = seg > 0 ? (d - leg.cum[k - 1]) / seg : 0;
+      walker.setAttribute('cx', (a[0] + (b[0] - a[0]) * f).toFixed(2));
+      walker.setAttribute('cy', whY(a[1] + (b[1] - a[1]) * f).toFixed(2));
+      whEl('whWalked').textContent = (p >= 1 ? res.distance_m : Math.round(walked)) + ' m';
+      if (p < 1) { WH.walk.raf = requestAnimationFrame(step); }
+      else { WH.walk = null; whEl('whWalk').textContent = 'Walk again'; }
+    };
+    WH.walk = { raf: requestAnimationFrame(step) };
+  }
+
+  whEl('whFloor').addEventListener('click', e => {
+    if (!WH.layout) return;
+    const it = e.target.closest('[data-item]');
+    if (it) { WH.items.splice(+it.dataset.item, 1); whInvalidate(); return; }
+    const sl = e.target.closest('[data-slot]');
+    if (sl) {
+      const s = (WH.layout.slots || []).find(x => String(x.id) === sl.dataset.slot); if (!s) return;
+      if (WH.items.length >= 40) { whEl('whErr').textContent = 'Max 40 items'; return; }
+      WH.items.push({ slot: s.id, x: s.x, y: s.y, units: Math.max(1, +whEl('whUnits').value || 2), sku: 'ADD-' + s.id, name: 'added by hand' });
+      whInvalidate();
+    }
+  });
+  whEl('whRand').onclick = () => whGenerate(null);
+  whEl('whSolve').onclick = whSolve;
+  whEl('whWalk').onclick = whWalkIt;
+  whEl('whClear').onclick = () => { WH.items = []; whEl('whErr').textContent = ''; whInvalidate(); };
+  whEl('whMethodSel').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    WH.shown = b.dataset.m;
+    document.querySelectorAll('#whMethodSel button').forEach(x => x.classList.toggle('active', x === b));
+    whRenderResults(); whDraw();
+  };
+  window.whEnsure = () => { if (!WH.layout) whGenerate(null); };
+  </script>
+
+  <!-- ================= SIDEBAR TAB SWITCHING ================= -->
+  <script>
+  function switchTab(t) {
+    document.querySelectorAll('.nav-item[data-tab]').forEach(x => x.classList.toggle('active', x.dataset.tab === t));
+    document.querySelectorAll('.page-section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + t));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (t === 'map' && window.__map) {
+      setTimeout(() => { google.maps.event.trigger(window.__map, 'resize'); window.__map.setCenter(window.__JKT); }, 40);
+    }
+    if (t === 'wh' && window.whEnsure) window.whEnsure();
+  }
+  window.switchTab = switchTab;
+  </script>
+  <script async src="https://maps.googleapis.com/maps/api/js?key=__GMAPS_KEY__&callback=initMap&loading=async"></script>
+</body>
+</html>

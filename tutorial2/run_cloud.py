@@ -22,7 +22,7 @@ import urllib.error
 
 import report
 from evaluator import score_program, scalar
-from report import evolve_block  # shared with run_openevolve.py
+from report import evolve_block
 
 # ---- config from .env ----
 ENV = {}
@@ -72,9 +72,8 @@ HDR = {
 MAX_PROGRAMS = 6  # generation budget for the VRP search
 WALL_CLOCK_LIMIT = 600  # seconds
 METRIC = "score"  # the single metric AlphaEvolve maximizes (higher = better routes)
-# The generator model. Override with ALPHAEVOLVE_MODEL in .env (mirrors how
-# run_openevolve.py takes OPENEVOLVE_MODEL) — the name is passed straight through to
-# generationSettings.models, so only models the engine accepts will work.
+# The generator model. Override with ALPHAEVOLVE_MODEL in .env — the name is passed
+# straight through to generationSettings.models, so only models the engine accepts will work.
 MODEL = (
     os.environ.get("ALPHAEVOLVE_MODEL")
     or ENV.get("ALPHAEVOLVE_MODEL")

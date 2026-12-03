@@ -1,15 +1,14 @@
 """Local server for the RouteLab UI.
 
-Serves app.html — the combined RouteLab UI (📊 Dashboard + 🇮🇩 Live Map + 🏬 Warehouse
+Serves app.html — the combined RouteLab UI (Dashboard + Live Map + Warehouse
 tabs) — with the Google Maps key and dashboard data injected, plus APIs that run all
-four CVRP methods on user-built problems:
+three CVRP methods on user-built problems:
 
   naive       the frozen seed heuristic (first-fit by index)
   ortools     Google OR-Tools, the classic solver — re-solves every instance
   alphaevolve the heuristic evolved by Google's hosted AlphaEvolve  (run_cloud.py)
-  openevolve  the heuristic evolved by open-source OpenEvolve      (run_openevolve.py)
 
-Either evolved method falls back to the seed until its runner has been executed.
+AlphaEvolve falls back to the seed until its runner has been executed.
 
   POST /solve               — Live Map: user-dropped Jakarta locations.
   POST /warehouse/generate  — Warehouse: a random floor plan + a random pick list.
@@ -88,7 +87,6 @@ ENV = load_env()
 GMAPS_KEY = ENV.get("GOOGLE_MAP_API", "")
 ROUTES_KEY = ENV.get("GOOGLE_ROUTES_API_KEY") or GMAPS_KEY
 AE_SOLVE, AE_LABEL, AE_META = load_engine("alphaevolve")
-OE_SOLVE, OE_LABEL, OE_META = load_engine("openevolve")
 
 _VIZ = None  # cached dashboard data (built once from the current winner + instances)
 
@@ -231,7 +229,6 @@ def road_polyline(ordered_latlngs):
 HEURISTICS = {
     "naive": initial_program.solve,
     "alphaevolve": AE_SOLVE,
-    "openevolve": OE_SOLVE,
 }
 
 
@@ -430,9 +427,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             return self._send(
                 200,
-                json.dumps(
-                    {"ok": True, "alphaevolve": AE_LABEL, "openevolve": OE_LABEL}
-                ),
+                json.dumps({"ok": True, "alphaevolve": AE_LABEL}),
             )
         return self._send(404, json.dumps({"error": "not found"}))
 
@@ -461,11 +456,6 @@ class Handler(BaseHTTPRequestHandler):
                     "model": AE_META.get("model", "—"),
                     "label": AE_LABEL,
                     "usedSeed": AE_META.get("usedSeed", True),
-                },
-                "openevolve": {
-                    "model": OE_META.get("model", "—"),
-                    "label": OE_LABEL,
-                    "usedSeed": OE_META.get("usedSeed", True),
                 },
             },
             "N": n,
@@ -556,11 +546,6 @@ def main():
     if not GMAPS_KEY:
         print("WARNING: GOOGLE_MAP_API not set — the Live Map tab won't load.")
     print(f"AlphaEvolve heuristic in use: {AE_LABEL}")
-    print(f"OpenEvolve  heuristic in use: {OE_LABEL}")
-    if OE_META.get("usedSeed"):
-        print(
-            "  (run `uv run python run_openevolve.py` to evolve one — see .env.example)"
-        )
     print("Building dashboard comparison data (runs OR-Tools on all instances)…")
     viz()  # warm the cache so the first page load is instant
     print(

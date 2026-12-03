@@ -1,12 +1,9 @@
-"""Load the winning evolved heuristic from a previous evolution run.
+"""Load the winning evolved heuristic from a previous AlphaEvolve run.
 
-Two engines write the same run schema, so one loader serves both:
+    run_cloud.py -> run_results.json (Google AlphaEvolve)
 
-    run_cloud.py       -> run_results.json         (Google AlphaEvolve)
-    run_openevolve.py  -> openevolve_results.json  (open-source OpenEvolve)
-
-Each loader reads result.bestCode and imports its solve() function, falling back to the
-seed program when that engine hasn't been run yet — so the UI always has something to
+Reads result.bestCode and imports its solve() function, falling back to the
+seed program when AlphaEvolve hasn't been run yet — so the UI always has something to
 show. Shared by vizdata.py and server.py.
 """
 
@@ -24,16 +21,11 @@ ENGINES = {
         "name": "AlphaEvolve",
         "prefix": "ae_",
     },
-    "openevolve": {
-        "results": "openevolve_results.json",
-        "name": "OpenEvolve",
-        "prefix": "oe_",
-    },
 }
 
 
-def load_engine(engine):
-    """Return (solve_fn, label, meta) for one engine, falling back to the seed."""
+def load_engine(engine="alphaevolve"):
+    """Return (solve_fn, label, meta) for AlphaEvolve, falling back to the seed."""
     spec = ENGINES[engine]
     path = os.path.join(HERE, spec["results"])
     meta, code = {}, ""
@@ -63,7 +55,3 @@ def load_engine(engine):
 def load_winner():
     """Backwards-compatible alias for the AlphaEvolve winner."""
     return load_engine("alphaevolve")
-
-
-def load_openevolve():
-    return load_engine("openevolve")

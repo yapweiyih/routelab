@@ -25,11 +25,10 @@ ENV UV_LINK_MODE=copy \
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-dev
 
-# The app. Includes run_results.json / openevolve_results.json when present, which is
-# how the container gets the evolved heuristics — without them both evolved methods
-# silently fall back to the seed. .dockerignore / .gcloudignore deliberately do NOT
-# exclude them (note .gcloudignore must exist, or gcloud falls back to .gitignore,
-# which does).
+# The app. Includes run_results.json when present, which is how the container gets
+# the AlphaEvolve evolved heuristic — without it AlphaEvolve silently falls back to
+# the seed. .dockerignore / .gcloudignore deliberately do NOT exclude it (note
+# .gcloudignore must exist, or gcloud falls back to .gitignore, which does).
 COPY tutorial2/ ./tutorial2/
 
 # Cloud Run sets PORT itself and requires listening on 0.0.0.0.

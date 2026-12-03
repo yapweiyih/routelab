@@ -90,7 +90,7 @@ def test_server_solve_all_straight():
     inst, latlngs = server.build_instance(payload)
     methods, (mode, warning) = server.solve_all(inst, latlngs, "straight")
     assert mode == "straight" and warning is None
-    assert set(methods) == {"naive", "ortools", "alphaevolve", "openevolve"}
+    assert set(methods) == {"naive", "ortools", "alphaevolve"}
     for name, m in methods.items():
         assert m["feasible"] is True, name
         assert m["distance_km"] > 0
@@ -101,7 +101,7 @@ def test_server_warehouse_runs_every_method():
     layout = warehouse.generate_layout(5)
     items = warehouse.random_items(layout, 10, 5)
     methods, inst = server.solve_warehouse(layout, items, capacity=8, max_trips=5)
-    assert set(methods) == {"naive", "ortools", "alphaevolve", "openevolve"}
+    assert set(methods) == {"naive", "ortools", "alphaevolve"}
     for name, m in methods.items():
         assert m["feasible"] is True, name
         assert m["distance_m"] > 0

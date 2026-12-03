@@ -1,10 +1,6 @@
-"""Shared HTML report renderer for evolution runs.
+"""HTML report renderer for AlphaEvolve runs.
 
-Both runners produce the SAME `run` dict, so one renderer serves both and the two
-reports stay visually comparable side by side:
-
-  run_cloud.py       -> Google's hosted AlphaEvolve API  -> run_results.json
-  run_openevolve.py  -> the open-source OpenEvolve lib   -> openevolve_results.json
+  run_cloud.py -> Google's hosted AlphaEvolve API -> run_results.json
 
 Shape:
     {
@@ -20,10 +16,8 @@ Shape:
 import html
 import re
 
-# One accent per engine so the two reports are instantly distinguishable.
 BRANDS = {
-    "alphaevolve": {"title": "🧬 AlphaEvolve run report", "accent": "#22c55e"},
-    "openevolve": {"title": "🧪 OpenEvolve run report", "accent": "#f59e0b"},
+    "alphaevolve": {"title": "AlphaEvolve run report", "accent": "#1e8e3e"},
 }
 
 
